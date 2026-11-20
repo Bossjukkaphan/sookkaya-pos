@@ -37,7 +37,7 @@ import {
   PAY_SELECTED,
   PAY_SELECTED_DEFAULT,
 } from "@/lib/payment-colors"
-import { nowTimeInShopTz, todayInShopTz } from "@/lib/datetime"
+import { formatThaiDate, nowTimeInShopTz, todayInShopTz } from "@/lib/datetime"
 import {
   HAPPY_HOUR_KEY,
   happyHourDiscountBaht,
@@ -678,7 +678,7 @@ export function PosForm({
                 const b = buckets.find((x) => x.topupId === part.topupId)
                 return (
                   <p key={part.topupId}>
-                    ▸ {b?.tier ?? "ใบเติม"} (หมดอายุ {b?.expiryDate ?? "-"}) ตัด{" "}
+                    ▸ {b?.tier ?? "ใบเติม"} (หมดอายุ {b?.expiryDate ? formatThaiDate(b.expiryDate) : "-"}) ตัด{" "}
                     <span className="font-semibold">{part.amount.toLocaleString()} ฿</span>{" "}
                     <span className="text-slate-400">เหลือ {(Math.round(((b?.remaining ?? 0) - part.amount) * 100) / 100).toLocaleString()}</span>
                   </p>
@@ -694,7 +694,7 @@ export function PosForm({
                     setManualSplit(init)
                   }}
                 >
-                  แก้การแบ่งใบเอง
+                  เลือกใบที่จะตัดเอง
                 </button>
               )}
             </div>
@@ -706,7 +706,7 @@ export function PosForm({
                 .map((b) => (
                   <div key={b.topupId} className="flex items-center justify-between gap-2">
                     <span className="text-slate-600">
-                      {b.tier} · หมดอายุ {b.expiryDate} · เหลือ {b.remaining.toLocaleString()}
+                      {b.tier} · หมดอายุ {formatThaiDate(b.expiryDate)} · เหลือ {b.remaining.toLocaleString()}
                     </span>
                     <Input
                       inputMode="numeric"

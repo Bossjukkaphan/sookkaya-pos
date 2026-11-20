@@ -2,9 +2,11 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import { createClient } from "@/lib/supabase/server"
-import { formatThaiDate } from "@/lib/datetime"
+import { formatThaiDate, todayInShopTz } from "@/lib/datetime"
 import { formatBaht } from "@/lib/constants"
 import { isCreditFrozen } from "@/lib/member-credit"
+import { creditExpiryLines } from "@/lib/topup-credit"
+import { EXPIRY_WINDOW_DAYS } from "@/lib/credit-expiry"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { CustomerForm } from "../customer-form"
@@ -130,6 +132,19 @@ export default async function CustomerDetailPage({
   if (!customer) notFound()
 
   const credit = balance?.credit_balance ?? 0
+  const expiryLines = creditExpiryLines(
+    topupViews.map((t) => ({
+      topupId: t.topupId,
+      tier: t.tier,
+      topupDate: t.topupDate,
+      expiryDate: t.expiryDate,
+      remaining: t.remaining,
+      recognizeRatio: 1,
+      isActive: t.isActive,
+    })),
+    todayInShopTz(),
+    EXPIRY_WINDOW_DAYS
+  )
   const bonusGranted = balance?.bonus_granted ?? 0
   // ลูกค้าทั่วไปที่ยังมีเครดิตเหลือ = เงินจ่ายล่วงหน้าที่ใช้บริการไม่ครบ ไม่ใช่แพ็กเกจสมาชิก
   // ต้องบอกให้ชัดตรงนี้ ไม่งั้นพนักงานเห็นการ์ดเครดิตแล้วนึกว่าเป็นสมาชิก
@@ -216,10 +231,20 @@ export default async function CustomerDetailPage({
                 (เคยได้โบนัสรวม {formatBaht(bonusGranted)} ฿ — รวมอยู่ในเครดิตแล้ว)
               </p>
             )}
-            {balance?.next_expiry && (
-              <p className="text-xs text-amber-700">
-                หมดอายุ {formatThaiDate(balance.next_expiry)}
-              </p>
+            {/* ยอดแยกตามวันหมดอายุ ใกล้หมดก่อน — เดิมโชว์วันไกลสุดบรรทัดเดียว พนักงานอ่านเป็นว่า
+                ทั้งก้อนอยู่ถึงวันนั้น (ใต้กติกาแยกใบไม่จริง) · ดู creditExpiryLines */}
+            {expiryLines.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {expiryLines.map((l) => (
+                  <li
+                    key={l.expiryDate}
+                    className={l.soon ? "font-semibold text-red-600" : "text-amber-700"}
+                  >
+                    {l.soon && "⚠️ "}
+                    {formatBaht(l.amount)} ฿ หมดอายุ {formatThaiDate(l.expiryDate)}
+                  </li>
+                ))}
+              </ul>
             )}
             {isCreditFrozen(credit, Boolean(balance?.credit_expired)) && (
               <p className="text-sm font-medium text-amber-700">

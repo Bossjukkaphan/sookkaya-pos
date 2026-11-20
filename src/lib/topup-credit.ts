@@ -217,3 +217,32 @@ export function usableCreditOn(buckets: TopupBucket[], onDate: string): number {
     buckets.reduce((s, b) => s + (bucketUsableOn(b, onDate) ? Math.max(0, b.remaining) : 0), 0)
   )
 }
+
+export type CreditExpiryLine = { expiryDate: string; amount: number; soon: boolean }
+
+/**
+ * ยอดที่ใช้ได้แยกตามวันหมดอายุ เรียงใกล้หมดก่อน — สำหรับการ์ดหน้าลูกค้า
+ * เคยโชว์ "หมดอายุ <วันไกลสุด>" ใต้ยอดรวม พนักงานอ่านเป็นว่าเครดิตทั้งก้อนอยู่ถึงวันนั้น
+ * (คุณเบลล์ 19 พ.ย. 2569: 4,770 หมด 3 พ.ค. แต่การ์ดบอก 8 ส.ค.) ใต้กติกาแยกใบมันไม่จริง
+ */
+export function creditExpiryLines(
+  buckets: TopupBucket[],
+  onDate: string,
+  /** ส่ง EXPIRY_WINDOW_DAYS จาก credit-expiry.ts — เกณฑ์เดียวกับลิสต์เตือนใน /crm (import ตรงไม่ได้: วนกัน) */
+  soonDays: number
+): CreditExpiryLine[] {
+  const byDate = new Map<string, number>()
+  for (const b of buckets) {
+    if (!bucketUsableOn(b, onDate) || b.remaining <= 0) continue
+    byDate.set(b.expiryDate, round2((byDate.get(b.expiryDate) ?? 0) + b.remaining))
+  }
+  const dayMs = 86_400_000
+  const toUtc = (d: string) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))
+  return [...byDate.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([expiryDate, amount]) => ({
+      expiryDate,
+      amount,
+      soon: (toUtc(expiryDate) - toUtc(onDate)) / dayMs <= soonDays,
+    }))
+}

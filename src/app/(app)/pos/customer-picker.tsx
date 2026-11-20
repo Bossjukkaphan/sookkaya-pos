@@ -133,8 +133,8 @@ export function CustomerPicker({
         {shownBalance !== null &&
           (isCreditFrozen(shownBalance, creditExpired) && expiryDate !== null ? (
             <Badge className="bg-amber-500 text-white hover:bg-amber-500">
-              เครดิต {formatBaht(shownBalance)} ฿ · หมดอายุ {formatThaiDate(expiryDate)} —
-              เติมใหม่ใช้ได้ทันที
+              เครดิต {formatBaht(shownBalance)} ฿ หมดอายุแล้ว ({formatThaiDate(expiryDate)}) —
+              ผู้จัดการยืดอายุใบได้จากหน้าลูกค้า
             </Badge>
           ) : (
             <Badge variant={shownBalance > 0 ? "default" : "secondary"}>

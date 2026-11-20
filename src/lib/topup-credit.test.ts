@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   bucketUsableOn,
+  creditExpiryLines,
   planCreditSplit,
   usableCreditOn,
   validateSplit,
@@ -150,5 +151,39 @@ describe("usableCreditOn", () => {
     ]
     expect(usableCreditOn(list, "2026-06-01")).toBe(400)
     expect(usableCreditOn(list, "2026-03-01")).toBe(1000)
+  })
+})
+
+describe("creditExpiryLines — การ์ดบอกยอดแต่ละวันหมดอายุ", () => {
+  it("เรียงใกล้หมดอายุก่อน ไม่เอาวันไกลสุดมาแปะทั้งก้อน (เคสคุณเบลล์)", () => {
+    const list = [
+      bucket({ topupId: "old", remaining: 0, expiryDate: "2027-05-03" }),
+      bucket({ topupId: "nov3", remaining: 4770, topupDate: "2026-11-03", expiryDate: "2027-05-03" }),
+      bucket({ topupId: "nov8", remaining: 6000, topupDate: "2026-11-08", expiryDate: "2027-08-08" }),
+    ]
+    expect(creditExpiryLines(list, "2026-11-19", 30)).toEqual([
+      { expiryDate: "2027-05-03", amount: 4770, soon: false },
+      { expiryDate: "2027-08-08", amount: 6000, soon: false },
+    ])
+  })
+
+  it("รวมใบที่หมดอายุวันเดียวกัน และไม่นับใบหมดอายุ/ปิดใช้งาน", () => {
+    const list = [
+      bucket({ topupId: "a", remaining: 300, expiryDate: "2026-12-01" }),
+      bucket({ topupId: "b", remaining: 200, expiryDate: "2026-12-01" }),
+      bucket({ topupId: "dead", remaining: 950, expiryDate: "2026-10-25" }),
+      bucket({ topupId: "off", remaining: 500, expiryDate: "2027-01-01", isActive: false }),
+    ]
+    expect(creditExpiryLines(list, "2026-11-19", 30)).toEqual([
+      { expiryDate: "2026-12-01", amount: 500, soon: true },
+    ])
+  })
+
+  it("ใกล้หมด = ภายใน 30 วัน (วันที่ 30 พอดียังนับ วันที่ 31 ไม่นับ)", () => {
+    const list = [
+      bucket({ topupId: "a", remaining: 100, expiryDate: "2026-12-19" }),
+      bucket({ topupId: "b", remaining: 100, expiryDate: "2026-12-20" }),
+    ]
+    expect(creditExpiryLines(list, "2026-11-19", 30).map((l) => l.soon)).toEqual([true, false])
   })
 })
