@@ -2102,6 +2102,8 @@ export type Database = {
           month: string | null
           name: string | null
           net_salary: number | null
+          ot_amount: number | null
+          ot_days: number | null
           reception_days: number | null
           role: string | null
           salary_deduction: number | null
@@ -2126,6 +2128,7 @@ export type Database = {
           guarantee_days: number | null
           month: string | null
           name: string | null
+          ot_days: number | null
           reception_days: number | null
           role: string | null
           staff_id: string | null

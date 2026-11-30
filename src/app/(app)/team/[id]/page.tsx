@@ -108,9 +108,12 @@ export default async function StaffMonthPage({
   const receptionDays = Number(summary?.reception_days ?? 0)
   const commission = Number(summary?.commission ?? 0)
   const guaranteeDays = Number(summary?.guarantee_days ?? 0)
+  // จำนวนวัน OT อยู่ใน view ทั้งสองชั้น (ไม่ใช่ยอดเงิน) — ผู้จัดการจึงเห็นด้วย
+  const otDays = Number(summary?.ot_days ?? 0)
   // คอลัมน์เงินเดือนมีเฉพาะใน v_staff_month — ผู้จัดการอ่าน view อีกตัวจึงไม่มีช่องเหล่านี้
   const pay = isAdmin && summary && "base_salary" in summary ? summary : null
   const baseSalary = Number(pay?.base_salary ?? 0)
+  const otAmount = Number(pay?.ot_amount ?? 0)
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -150,9 +153,14 @@ export default async function StaffMonthPage({
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             <StatCard label="วันหมอ" value={`${therapistDays} วัน`} tone="good" />
             <StatCard label="วันรีเซป" value={`${receptionDays} วัน`} />
+            <StatCard
+              label="วัน OT"
+              value={`${otDays} วัน`}
+              hint={otDays > 0 ? "อนุมัติแล้วเท่านั้น" : undefined}
+            />
             <StatCard
               label="ค่ามือรวม"
               value={`${formatBaht(commission)} ฿`}
@@ -225,6 +233,10 @@ export default async function StaffMonthPage({
                   <li className="flex justify-between">
                     <span>ค่ามือหมอ</span>
                     <span>{formatBaht(commission)} ฿</span>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>OT ที่อนุมัติแล้ว ({otDays} วัน)</span>
+                    <span>{formatBaht(otAmount)} ฿</span>
                   </li>
                   <li className="flex justify-between border-t pt-1 text-base font-bold">
                     <span>รวมรับจริงเดือนนี้</span>

@@ -29,8 +29,13 @@ export default async function AppLayout({
   // ทั้งที่ลูกค้ายังเห็น "รอร้านยืนยัน" อยู่ฝั่งไลน์ตลอด — ต้องนับทุก pending จนกว่าพนักงานจะรับ/ปฏิเสธเอง
   // round trip เดียวแทน ~5 query เดิม — auth ไม่ต้อง getUser ซ้ำที่นี่:
   // proxy เช็ค session ทุก request อยู่แล้ว และ RLS ใน RPC คุมสิทธิ์ข้อมูลอีกชั้น
-  const { profile, pendingCount, birthdays, expenseReminders: expenseDue } =
-    await layoutBootstrap(supabase, today)
+  const {
+    profile,
+    pendingCount,
+    otPendingCount,
+    birthdays,
+    expenseReminders: expenseDue,
+  } = await layoutBootstrap(supabase, today)
 
   return (
     // ตัวแจ้งเตือนคิวจองไลน์แบบสด — ครอบทั้งโซนพนักงาน ให้เสียง/toast/ป้ายเมนู
@@ -39,6 +44,7 @@ export default async function AppLayout({
       initialCount={pendingCount ?? 0}
       birthdayCount={birthdays.length}
       expenseReminders={expenseDue}
+      otPendingCount={otPendingCount}
     >
       {/* touch-pan-x/y: ห้ามซูมสองนิ้วเฉพาะโซนพนักงาน — iOS จงใจไม่สนใจ maximum-scale=1
           (เหตุผล accessibility) พอเผลอซูม แถบเมนูล่างที่ตรึงกับ viewport จะลอยค้างกลางจอ

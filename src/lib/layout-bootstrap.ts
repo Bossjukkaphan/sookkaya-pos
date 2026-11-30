@@ -11,6 +11,8 @@ import {
 export type LayoutBootstrap = {
   profile: MyProfile | null
   pendingCount: number
+  /** ใบ OT ที่รออนุมัติ — SQL คืน 0 ให้ทุกคนที่ไม่ใช่ admin (คนเดียวที่กดอนุมัติได้) */
+  otPendingCount: number
   birthdays: { id: string; name: string; nickname: string | null }[]
   expenseReminders: ExpenseReminder[]
 }
@@ -22,6 +24,7 @@ const KNOWN_DUTIES: readonly ExpenseDuty[] = [
 const EMPTY: LayoutBootstrap = {
   profile: null,
   pendingCount: 0,
+  otPendingCount: 0,
   birthdays: [],
   expenseReminders: [],
 }
@@ -37,6 +40,8 @@ export function parseLayoutBootstrap(raw: unknown): LayoutBootstrap {
   return {
     profile: (o.profile as MyProfile | null) ?? null,
     pendingCount: typeof o.pending_count === "number" ? o.pending_count : 0,
+    // ช่วงที่ app ใหม่กว่า DB คีย์นี้จะยังไม่มี — ต้องเป็น 0 ไม่ใช่ NaN บนป้ายกระดิ่ง
+    otPendingCount: typeof o.ot_pending_count === "number" ? o.ot_pending_count : 0,
     birthdays: birthdaysRaw.filter(
       (b): b is LayoutBootstrap["birthdays"][number] =>
         !!b &&

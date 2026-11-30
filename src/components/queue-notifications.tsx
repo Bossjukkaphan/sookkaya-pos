@@ -65,6 +65,8 @@ type QueueNotificationsValue = {
   birthdayCount: number
   /** ค่ามือหมอ/เงินเดือนรอบล่าสุดที่ยังไม่บันทึก — ค้างจนกว่าจะลงจริง */
   expenseReminders: ExpenseReminder[]
+  /** ใบ OT ที่รอเจ้าของร้านอนุมัติ (คนอื่นได้ 0 จาก SQL — กดอนุมัติไม่ได้อยู่ดี) */
+  otPendingCount: number
 }
 
 /** export ไว้ให้หน้า preview/เทสต์ mock ค่าได้ — โค้ดจริงใช้ผ่าน hook ข้างล่าง */
@@ -93,6 +95,7 @@ export function QueueNotificationsProvider({
   initialCount,
   birthdayCount = 0,
   expenseReminders = [],
+  otPendingCount = 0,
   children,
 }: {
   /** ค่าจาก server ตอนโหลดหน้า — กันป้ายกระพริบ 0 ก่อนดึงรายการจริงเสร็จ */
@@ -101,6 +104,8 @@ export function QueueNotificationsProvider({
   birthdayCount?: number
   /** เตือนบันทึกค่าใช้จ่ายรอบใหญ่ที่ยังค้าง — server render เท่านั้นเช่นกัน */
   expenseReminders?: ExpenseReminder[]
+  /** ใบ OT รออนุมัติ — server render เท่านั้น (ไม่มี realtime) */
+  otPendingCount?: number
   children: ReactNode
 }) {
   const router = useRouter()
@@ -261,7 +266,7 @@ export function QueueNotificationsProvider({
 
   return (
     <QueueNotificationsContext.Provider
-      value={{ pendingCount, pending, birthdayCount, expenseReminders }}
+      value={{ pendingCount, pending, birthdayCount, expenseReminders, otPendingCount }}
     >
       {children}
     </QueueNotificationsContext.Provider>
@@ -289,8 +294,9 @@ export function QueueBell() {
 
   const birthdays = live?.birthdayCount ?? 0
   const expenses = live?.expenseReminders ?? []
-  // ป้ายรวมทุกเรื่องที่ควรเหลือบมอง — คิวรออนุมัติ + วันเกิดวันนี้ + ค่าใช้จ่ายค้างบันทึก
-  const count = (live?.pendingCount ?? 0) + birthdays + expenses.length
+  const otPending = live?.otPendingCount ?? 0
+  // ป้ายรวมทุกเรื่องที่ควรเหลือบมอง — คิวรออนุมัติ + วันเกิดวันนี้ + ค่าใช้จ่ายค้างบันทึก + OT รออนุมัติ
+  const count = (live?.pendingCount ?? 0) + birthdays + expenses.length + otPending
   const items = live?.pending ?? []
 
   return (
@@ -318,6 +324,22 @@ export function QueueBell() {
 
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border bg-white shadow-lg">
+          {otPending > 0 && (
+            // แถบแดง — ใบ OT ที่พนักงานแจ้งไว้แล้วรอเจ้าของร้านกดอนุมัติ
+            // คนอื่นไม่เห็นแถบนี้เพราะ SQL คืน 0 ให้ทุกคนที่ไม่ใช่ admin
+            <Link
+              href="/overtime"
+              onClick={() => setOpen(false)}
+              className="block border-b bg-red-50 px-3 py-2.5 hover:bg-red-100"
+            >
+              <span className="block text-sm font-medium text-red-900">
+                🕒 มี OT รออนุมัติ {otPending} ใบ
+              </span>
+              <span className="block text-xs text-red-700">
+                แตะเพื่อเปิดหน้าอนุมัติ OT — กดยืนยันว่าทำจริงแล้วยอดเข้ารายได้เดือนนั้นเอง
+              </span>
+            </Link>
+          )}
           {birthdays > 0 && (
             // แถบวันเกิด — พาไปหน้า /crm ที่มีปุ่มโทร/ส่งไลน์/บันทึกผลครบ
             <Link
