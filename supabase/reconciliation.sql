@@ -87,6 +87,16 @@ with expected(check_name, expected_value) as (values
   -- คอมที่ v_staff_month บวกให้แต่ละคน ต้องตรงกับที่นับใหม่จากตารางดิบ
   -- รวมทั้งสองฝั่งของคนที่เป็นสองบทบาท (บูม) และต้องไม่นับใบเดียวซ้ำ
   ('package_commission_in_staff_view_mismatch', 0),
+  -- ── เครดิตสมาชิกแยกก้อนตามใบเติม (ดู migration 20261103100000) ──
+  -- เครดิตที่บิลหักไป ต้องถูกบันทึกว่าหักจากใบไหนครบทุกบาท
+  -- ⚠️ นี่คือด่านที่ควรมีตั้งแต่วันแรกของระบบแยกใบแต่ไม่มี: 30 พ.ย. 2569 โค้ดรุ่นก่อน
+  -- ระบบแยกใบถูก deploy ทับ production แล้วคีย์บิล 4 ใบ เครดิตลูกค้าไม่ถูกหักเลย
+  -- 2,370 ฿ โดยไม่มีอะไรเตือน (ซ่อมแล้ววันเดียวกัน) · คาดหวัง 1 ไม่ใช่ 0 เพราะ
+  -- SK-20260710-005 (10 ก.ค. 2569 · 790 ฿) เป็นบิลนำเข้ายุคก่อน ไม่มี customer_id
+  -- จึงไม่มีใบเติมให้ผูก — ตัวเลขนี้ขยับขึ้นเมื่อไรคือมีบิลใหม่ที่หักเครดิตลอย
+  ('credit_used_without_allocation', 1),
+  -- ห้ามหักเกินยอดที่ใบนั้นมี — ใบติดลบ = จ่ายบริการด้วยเครดิตที่ไม่เคยมีอยู่
+  ('topup_allocated_over_balance', 0),
   ('commission_2026_06',  140415),
   ('expenses_fixed_06',   104648),
   -- Excel เดิมไม่มีงวด "ค่ามือพนักงานนวด 1-10/6/69" 42,935 บาท — เจ้าของร้านยืนยัน
@@ -658,6 +668,24 @@ actual(check_name, actual_value) as (
   ) raw on true
   where vm.package_commission <> raw.commission
      or vm.package_topups <> raw.topups
+
+  union all
+  -- เทียบเครดิตที่บิลหัก (sales.credit_used) กับผลรวมที่บันทึกว่าหักจากใบไหน
+  select 'credit_used_without_allocation', count(*)
+  from public.sales s
+  left join lateral (
+    select coalesce(sum(a.amount), 0) as allocated
+    from public.sale_credit_allocations a
+    where a.sale_id = s.id
+  ) al on true
+  where round(coalesce(s.credit_used, 0), 2) <> round(al.allocated, 2)
+    and (coalesce(s.credit_used, 0) > 0 or al.allocated > 0)
+
+  union all
+  -- ใบเติมที่ถูกหักเกินยอด (รวมรายการปรับยอดแล้ว) — remaining ติดลบ
+  select 'topup_allocated_over_balance', count(*)
+  from public.v_topup_balances b
+  where b.remaining < 0
 )
 select
   e.check_name,
