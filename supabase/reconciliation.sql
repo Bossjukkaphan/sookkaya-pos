@@ -87,6 +87,11 @@ with expected(check_name, expected_value) as (values
   -- คอมที่ v_staff_month บวกให้แต่ละคน ต้องตรงกับที่นับใหม่จากตารางดิบ
   -- รวมทั้งสองฝั่งของคนที่เป็นสองบทบาท (บูม) และต้องไม่นับใบเดียวซ้ำ
   ('package_commission_in_staff_view_mismatch', 0),
+  -- หมอนวดมีสิทธิ์ได้คอมเชียร์แพ็กเกจตั้งแต่ 1 ธ.ค. 2569 เท่านั้น
+  -- (ด่านเฝ้า constraint member_topups_therapist_seller_start — เหมือน ot_before_start_date
+  --  วันนี้เป็น 0 โดยโครงสร้าง แต่ถ้าใครถอด constraint แล้วมีใบเก่าถูกระบุเป็นหมอ
+  --  คอมที่ไม่มีใครเคยสัญญาไว้จะโผล่ในยอดจ่ายสิ้นเดือน)
+  ('topup_therapist_seller_before_start', 0),
   -- ── เครดิตสมาชิกแยกก้อนตามใบเติม (ดู migration 20261103100000) ──
   -- เครดิตที่บิลหักไป ต้องถูกบันทึกว่าหักจากใบไหนครบทุกบาท
   -- ⚠️ นี่คือด่านที่ควรมีตั้งแต่วันแรกของระบบแยกใบแต่ไม่มี: 30 พ.ย. 2569 โค้ดรุ่นก่อน
@@ -668,6 +673,12 @@ actual(check_name, actual_value) as (
   ) raw on true
   where vm.package_commission <> raw.commission
      or vm.package_topups <> raw.topups
+
+  union all
+  select 'topup_therapist_seller_before_start', count(*)
+  from public.member_topups t
+  where t.sold_by_therapist_id is not null
+    and t.topup_date < date '2026-12-01'
 
   union all
   -- เทียบเครดิตที่บิลหัก (sales.credit_used) กับผลรวมที่บันทึกว่าหักจากใบไหน

@@ -4,7 +4,10 @@ import {
   parseSellerValue,
   sellerLabel,
   sellerOptions,
+  setSellerError,
   splitSellers,
+  therapistCommissionAllowed,
+  THERAPIST_COMMISSION_START,
   type SellerRow,
 } from "./package-commission"
 
@@ -174,5 +177,73 @@ describe("parseSellerValue", () => {
       kind: "therapist",
       id: "04B172E3-E506-43D4-B56C-A4691795AE8B",
     })
+  })
+})
+
+// ── หมอนวดเริ่มมีสิทธิ์ได้คอม 1 ธ.ค. 2569 (เจ้าของร้านตัดสิน 30 พ.ย. 2569) ──
+describe("therapistCommissionAllowed", () => {
+  it("วันเริ่มคือ 1 ธ.ค. 2569 และวันนั้นได้เลย", () => {
+    expect(THERAPIST_COMMISSION_START).toBe("2026-12-01")
+    expect(therapistCommissionAllowed("2026-12-01")).toBe(true)
+  })
+
+  // 30 พ.ย. คือวันที่ตัดสินกติกา แต่ใบของวันนั้นยังไม่เข้าเกณฑ์
+  it("ใบก่อนวันเริ่มไม่ได้", () => {
+    expect(therapistCommissionAllowed("2026-11-30")).toBe(false)
+    expect(therapistCommissionAllowed("2026-08-11")).toBe(false)
+  })
+
+  it("ไม่มีวัน = ไม่ได้ (ห้ามเดาให้ผ่าน)", () => {
+    expect(therapistCommissionAllowed(null)).toBe(false)
+    expect(therapistCommissionAllowed(undefined)).toBe(false)
+    expect(therapistCommissionAllowed("")).toBe(false)
+  })
+})
+
+describe("sellerOptions กับวันของใบ", () => {
+  const staff = [{ id: "s1", name: "กี้" }]
+  const therapists = [{ id: "t1", name: "หมอแพท" }]
+  const args = { staff, therapists, workedStaffIds: [], workedTherapistIds: [] }
+
+  it("ใบ พ.ย. ไม่เสนอหมอนวดเลย — ตัวเลือกที่กดแล้วเด้งคือตัวเลือกที่หลอกคนกด", () => {
+    const options = sellerOptions({ ...args, topupDate: "2026-11-30" })
+    expect(options.map((o) => o.kind)).toEqual(["reception"])
+  })
+
+  it("ใบ ธ.ค. เสนอทั้งสองฝั่ง", () => {
+    const options = sellerOptions({ ...args, topupDate: "2026-12-01" })
+    expect(options.map((o) => o.kind).sort()).toEqual(["reception", "therapist"])
+  })
+
+  // หน้าอื่นที่ยังไม่ส่งวันมาต้องไม่เปลี่ยนพฤติกรรมเงียบ ๆ
+  it("ไม่ส่งวันมา = เสนอทุกคนตามเดิม", () => {
+    expect(sellerOptions(args).map((o) => o.kind).sort()).toEqual([
+      "reception",
+      "therapist",
+    ])
+  })
+})
+
+describe("setSellerError", () => {
+  it("ด่านวันเริ่มของหมอนวด → บอกว่าเริ่มเดือน ธ.ค.", () => {
+    const msg = setSellerError(
+      "23514",
+      'new row violates check constraint "member_topups_therapist_seller_start"'
+    )
+    expect(msg).toContain("1 ธ.ค. 2569")
+  })
+
+  // สอง check คืน 23514 เหมือนกัน แยกด้วยชื่อ constraint ไม่ใช่รหัส
+  it("ด่านคนเชียร์ฝั่งเดียว → บอกคนละเรื่องกัน", () => {
+    const msg = setSellerError(
+      "23514",
+      'new row violates check constraint "member_topups_one_seller"'
+    )
+    expect(msg).toBe("ใบเดียวมีคนเชียร์ได้คนเดียว")
+  })
+
+  it("error อื่นคืนข้อความเดิม และข้อความว่างมีข้อความสำรอง", () => {
+    expect(setSellerError("42501", "permission denied")).toBe("permission denied")
+    expect(setSellerError(undefined, "")).toBe("บันทึกคนเชียร์ขายไม่สำเร็จ")
   })
 })

@@ -208,6 +208,9 @@ export default async function MembersPage() {
               workedTherapistIds: (todayAttendance ?? [])
                 .map((a) => a.therapist_id)
                 .filter((id): id is string => Boolean(id)),
+              // ฟอร์มนี้ไม่มีช่องวันที่ — ใบที่คีย์จากที่นี่ลงวันนี้เสมอ
+              // ก่อน 1 ธ.ค. 2569 จึงไม่เสนอหมอนวด (ยังไม่มีสิทธิ์ได้คอม)
+              topupDate: today,
             })}
           />
         </TabsContent>

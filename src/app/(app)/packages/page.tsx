@@ -281,6 +281,8 @@ export default async function PackagesPage({
                             })),
                             workedStaffIds: workedStaffByDate.get(t.topup_date!) ?? [],
                             workedTherapistIds: workedTherapistByDate.get(t.topup_date!) ?? [],
+                            // ใบก่อน 1 ธ.ค. 2569 ไม่เสนอหมอนวด — ฐานข้อมูลจะปฏิเสธ
+                            topupDate: t.topup_date!,
                           })}
                         />
                       </li>

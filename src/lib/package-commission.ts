@@ -9,6 +9,20 @@
 
 export type SellerKind = "reception" | "therapist"
 
+/**
+ * วันที่หมอนวดเริ่มมีสิทธิ์ได้คอมเชียร์แพ็กเกจ (เจ้าของร้านตัดสิน 30 พ.ย. 2569)
+ *
+ * ฝั่งหน้าบ้าน (พนักงาน) ไม่มีวันเริ่ม — สิทธิ์ของพนักงานไม่ใช่ของใหม่ ย้อนหลังได้ทุกเดือน
+ * บังคับจริงที่ check member_topups_therapist_seller_start ในฐานข้อมูล
+ * (ดู migration 20261201170000) ตรงนี้มีไว้ให้หน้าจอไม่เสนอตัวเลือกที่กดแล้วเด้ง
+ */
+export const THERAPIST_COMMISSION_START = "2026-12-01"
+
+/** ใบที่เติมวันนี้ ให้คอมฝั่งหมอนวดได้ไหม — เทียบสตริง YYYY-MM-DD ตรง ๆ ไม่พึ่ง timezone เครื่อง */
+export function therapistCommissionAllowed(topupDate: string | null | undefined): boolean {
+  return (topupDate ?? "") >= THERAPIST_COMMISSION_START
+}
+
 /** แถวจาก view v_package_commission_month (numeric จาก Supabase มาเป็นสตริง) */
 export type SellerRow = {
   seller_kind: string
@@ -85,12 +99,19 @@ export function sellerOptions({
   therapists,
   workedStaffIds,
   workedTherapistIds,
+  topupDate,
 }: {
   staff: { id: string; name: string; retired?: boolean }[]
   therapists: { id: string; name: string; retired?: boolean }[]
   workedStaffIds: string[]
   workedTherapistIds: string[]
+  /**
+   * วันของใบนั้น — ใบก่อน 1 ธ.ค. 2569 ไม่เสนอหมอนวดเลย เพราะฐานข้อมูลจะปฏิเสธ
+   * (ตัวเลือกที่กดแล้วเด้งคือตัวเลือกที่หลอกคนกด) · ไม่ส่งมา = เสนอทุกคนตามเดิม
+   */
+  topupDate?: string
 }): SellerOption[] {
+  const allowTherapist = topupDate === undefined || therapistCommissionAllowed(topupDate)
   const all: SellerOption[] = [
     ...staff.map((s) => ({
       kind: "reception" as const,
@@ -99,7 +120,7 @@ export function sellerOptions({
       worked: workedStaffIds.includes(s.id),
       retired: Boolean(s.retired),
     })),
-    ...therapists.map((t) => ({
+    ...(allowTherapist ? therapists : []).map((t) => ({
       kind: "therapist" as const,
       id: t.id,
       name: t.name,
@@ -138,3 +159,19 @@ export function parseSellerValue(
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * แปลง error ของฐานข้อมูลเป็นภาษาคนหน้าเคาน์เตอร์ (แบบเดียวกับ fileOvertimeError)
+ *
+ * ด่าน check ทั้งสองตัวคืน 23514 เหมือนกัน จึงต้องแยกด้วยชื่อ constraint ในข้อความ
+ * ไม่ใช่ด้วยรหัสเพียว ๆ — ไม่งั้นคนกดจะได้คำแนะนำผิดเรื่อง
+ */
+export function setSellerError(code: string | undefined, message: string): string {
+  if (code === "23514" && message.includes("therapist_seller_start")) {
+    return "ใบก่อน 1 ธ.ค. 2569 ให้คอมหมอนวดไม่ได้ — หมอนวดเริ่มมีสิทธิ์เดือน ธ.ค."
+  }
+  if (code === "23514" && message.includes("one_seller")) {
+    return "ใบเดียวมีคนเชียร์ได้คนเดียว"
+  }
+  return message || "บันทึกคนเชียร์ขายไม่สำเร็จ"
+}

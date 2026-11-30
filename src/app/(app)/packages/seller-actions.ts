@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 
 import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
+import { setSellerError } from "@/lib/package-commission"
 
 type Result = { ok: true } | { ok: false; error: string }
 
@@ -47,7 +48,7 @@ export async function setTopupSeller(
     })
     .eq("id", topupId)
     .select("id")
-  if (error) return { ok: false, error: error.message }
+  if (error) return { ok: false, error: setSellerError(error.code, error.message) }
   // อัปเดต 0 แถวแต่ไม่มี error = RLS ปิดเงียบ หรือใบถูกลบไปก่อน
   // ห้ามบอกว่าสำเร็จ ไม่งั้นหน้าจอโกหกว่าคอมถูกผูกแล้ว
   if (!updated || updated.length === 0) {
