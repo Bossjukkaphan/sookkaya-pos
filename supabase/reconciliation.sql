@@ -73,6 +73,20 @@ with expected(check_name, expected_value) as (values
   ('ot_view_amount_mismatch', 0),
   -- ยอด OT ที่ v_staff_month บวกให้ ต้องตรงกับยอดที่นับใหม่จากตารางดิบรายคนรายเดือน
   ('ot_month_in_staff_view_mismatch', 0),
+  -- ── คอมเชียร์ขายแพ็กเกจ 3% (ดู migration 20261201120000) ──
+  -- ใบเดียวมีคนเชียร์ได้คนเดียว ไม่งั้นคอมถูกจ่ายสองรอบจากใบเดียวกัน
+  -- (ด่านเฝ้า constraint member_topups_one_seller เหมือน ot_before_start_date)
+  ('topup_seller_both_sides', 0),
+  -- คอมรายคนใน view ต้องตรงกับ 3% ที่คิดสดจากตารางดิบ
+  -- (คิดด้วยเลขคณิตตรง ๆ ที่นี่ ไม่เรียก package_commission ที่ view ใช้)
+  ('package_commission_view_mismatch', 0),
+  -- ด่านสำคัญสุดของเรื่องนี้: ผลรวมคอมรายคน + ส่วนที่ยังไม่ระบุคนเชียร์
+  -- ต้องเท่ากับคอมทั้งก้อนของเดือนเสมอ — จับ "เงินหายระหว่างทาง" ทุกแบบ
+  -- (คนขายหล่นจาก join, เดือนเพี้ยน, ใบที่ปิด is_active ไปแล้วถูกนับไม่เท่ากันสองฝั่ง)
+  ('package_month_totals_mismatch', 0),
+  -- คอมที่ v_staff_month บวกให้แต่ละคน ต้องตรงกับที่นับใหม่จากตารางดิบ
+  -- รวมทั้งสองฝั่งของคนที่เป็นสองบทบาท (บูม) และต้องไม่นับใบเดียวซ้ำ
+  ('package_commission_in_staff_view_mismatch', 0),
   ('commission_2026_06',  140415),
   ('expenses_fixed_06',   104648),
   -- Excel เดิมไม่มีงวด "ค่ามือพนักงานนวด 1-10/6/69" 42,935 บาท — เจ้าของร้านยืนยัน
@@ -558,6 +572,59 @@ actual(check_name, actual_value) as (
   ) raw on true
   where vm.ot_amount <> raw.amount
      or vm.ot_days <> raw.days
+
+  union all
+  select 'topup_seller_both_sides', count(*)
+  from public.member_topups
+  where sold_by_staff_id is not null and sold_by_therapist_id is not null
+
+  union all
+  select 'package_commission_view_mismatch', count(*)
+  from public.v_package_commission_month v
+  left join lateral (
+    select coalesce(sum(round(t.cash_received * 0.03)), 0) as commission,
+           count(*) as topups
+    from public.member_topups t
+    where t.is_active
+      and date_trunc('month', t.topup_date)::date = v.month
+      and ((v.seller_kind = 'reception' and t.sold_by_staff_id = v.seller_id)
+        or (v.seller_kind = 'therapist' and t.sold_by_therapist_id = v.seller_id))
+  ) raw on true
+  where v.commission <> raw.commission
+     or v.topups <> raw.topups
+
+  union all
+  select 'package_month_totals_mismatch', count(*)
+  from (
+    select date_trunc('month', t.topup_date)::date as month,
+           sum(round(t.cash_received * 0.03)) as pool
+    from public.member_topups t
+    where t.is_active
+    group by 1
+  ) raw
+  join public.v_package_month_totals vt on vt.month = raw.month
+  left join lateral (
+    select coalesce(sum(c.commission), 0) as per_person
+    from public.v_package_commission_month c
+    where c.month = raw.month
+  ) pc on true
+  where vt.commission_pool <> raw.pool
+     or vt.commission_pool <> pc.per_person + vt.unassigned_commission
+
+  union all
+  select 'package_commission_in_staff_view_mismatch', count(*)
+  from public.v_staff_month vm
+  left join lateral (
+    select coalesce(sum(round(t.cash_received * 0.03)), 0) as commission,
+           count(*) as topups
+    from public.member_topups t
+    where t.is_active
+      and date_trunc('month', t.topup_date)::date = vm.month
+      and (t.sold_by_staff_id = vm.staff_id
+        or (vm.therapist_id is not null and t.sold_by_therapist_id = vm.therapist_id))
+  ) raw on true
+  where vm.package_commission <> raw.commission
+     or vm.package_topups <> raw.topups
 )
 select
   e.check_name,
