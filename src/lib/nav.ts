@@ -136,6 +136,13 @@ export const NAV_SECTIONS: { title: string; links: NavLink[] }[] = [
         minRole: "manager",
       },
       {
+        href: "/packages",
+        label: "คอมแพ็กเกจ",
+        icon: BadgePercent,
+        description: "ยอดสมาชิกรายเดือน คอม 3% รายคน และใบที่ยังไม่ระบุคนเชียร์",
+        minRole: "manager",
+      },
+      {
         href: "/overtime",
         label: "อนุมัติ OT",
         icon: Clock4,

@@ -673,6 +673,8 @@ export type Database = {
           is_active: boolean
           notes: string | null
           payment_method: string
+          sold_by_staff_id: string | null
+          sold_by_therapist_id: string | null
           tier: string
           topup_date: string
         }
@@ -689,6 +691,8 @@ export type Database = {
           is_active?: boolean
           notes?: string | null
           payment_method: string
+          sold_by_staff_id?: string | null
+          sold_by_therapist_id?: string | null
           tier: string
           topup_date: string
         }
@@ -705,6 +709,8 @@ export type Database = {
           is_active?: boolean
           notes?: string | null
           payment_method?: string
+          sold_by_staff_id?: string | null
+          sold_by_therapist_id?: string | null
           tier?: string
           topup_date?: string
         }
@@ -736,6 +742,34 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_customer_ltv"
             referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
+            columns: ["sold_by_staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
+            columns: ["sold_by_staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
+            columns: ["sold_by_staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month_days"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_therapist_id_fkey"
+            columns: ["sold_by_therapist_id"]
+            isOneToOne: false
+            referencedRelation: "therapists"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -2034,6 +2068,30 @@ export type Database = {
           },
         ]
       }
+      v_package_commission_month: {
+        Row: {
+          commission: number | null
+          month: string | null
+          seller_id: string | null
+          seller_kind: string | null
+          seller_name: string | null
+          sold_amount: number | null
+          topups: number | null
+        }
+        Relationships: []
+      }
+      v_package_month_totals: {
+        Row: {
+          commission_pool: number | null
+          month: string | null
+          sold_amount: number | null
+          topups: number | null
+          unassigned_amount: number | null
+          unassigned_commission: number | null
+          unassigned_topups: number | null
+        }
+        Relationships: []
+      }
       v_point_balances: {
         Row: {
           balance: number | null
@@ -2271,6 +2329,7 @@ export type Database = {
       }
       next_receipt_no: { Args: { p_date?: string }; Returns: string }
       ot_amount: { Args: { p_hours: number; p_rate: number }; Returns: number }
+      package_commission: { Args: { p_cash: number }; Returns: number }
       promo_key: { Args: { txt: string }; Returns: string }
       setting_numeric: {
         Args: { p_default: number; p_key: string }

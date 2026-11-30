@@ -100,3 +100,21 @@ export function sellerOptions({
   ]
   return [...all.filter((o) => o.worked), ...all.filter((o) => !o.worked)]
 }
+
+/**
+ * แปลงค่าจาก <select> เป็นคนเชียร์ — "reception:<id>" / "therapist:<id>" / "" = ไม่ระบุ
+ *
+ * อยู่ใน lib ไม่ใช่ในไฟล์ "use client" เพราะทั้งหน้าตรวจสอบ (client) และ
+ * server action ของฟอร์มเติมเงินต้องใช้ตัวเดียวกัน — และ server component
+ * ห้าม import ค่า runtime จากไฟล์ "use client" (Next จะสลับเป็น proxy แล้วพังเงียบ ๆ)
+ *
+ * ค่าที่พาร์สไม่ได้ = ไม่ระบุ ไม่ใช่ error · ฟอร์มที่ส่งค่าเพี้ยนมาต้องไม่ทำให้
+ * การเติมเงินของลูกค้าล้ม เพราะคอมเป็นเรื่องรองจากการรับเงิน
+ */
+export function parseSellerValue(
+  value: string | null | undefined
+): { kind: SellerKind; id: string } | null {
+  const [kind, id] = (value ?? "").split(":")
+  if ((kind === "reception" || kind === "therapist") && id) return { kind, id }
+  return null
+}

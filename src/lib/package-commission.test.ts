@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  parseSellerValue,
   sellerLabel,
   sellerOptions,
   splitSellers,
@@ -108,5 +109,28 @@ describe("sellerOptions", () => {
         workedTherapistIds: [],
       })
     ).toEqual([])
+  })
+})
+
+describe("parseSellerValue", () => {
+  it("สองฝั่งที่ถูกต้อง", () => {
+    expect(parseSellerValue("reception:s1")).toEqual({ kind: "reception", id: "s1" })
+    expect(parseSellerValue("therapist:t1")).toEqual({ kind: "therapist", id: "t1" })
+  })
+
+  // ฟอร์มที่ส่งค่าเพี้ยนมาต้องไม่ทำให้การเติมเงินของลูกค้าล้ม — ถือว่า "ไม่ระบุ"
+  it("ค่าว่าง/เพี้ยน/ไม่มี id = ไม่ระบุ", () => {
+    expect(parseSellerValue("")).toBeNull()
+    expect(parseSellerValue(null)).toBeNull()
+    expect(parseSellerValue(undefined)).toBeNull()
+    expect(parseSellerValue("reception:")).toBeNull()
+    expect(parseSellerValue("weird:s1")).toBeNull()
+    expect(parseSellerValue("s1")).toBeNull()
+  })
+
+  it("id ที่มี ':' ปนมาไม่ถูกตัดทิ้งเงียบ ๆ จนกลายเป็นคนอื่น", () => {
+    // split(":") คืนสองตัวแรก — id ที่มี ':' จะได้แค่ส่วนหน้า ซึ่งจะไม่ตรง uuid ไหนเลย
+    // และ FK ในฐานข้อมูลจะปฏิเสธ ไม่ใช่ผูกคอมผิดคน
+    expect(parseSellerValue("reception:a:b")).toEqual({ kind: "reception", id: "a" })
   })
 })
