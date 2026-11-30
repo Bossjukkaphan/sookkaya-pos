@@ -136,6 +136,13 @@ export const NAV_SECTIONS: { title: string; links: NavLink[] }[] = [
         minRole: "manager",
       },
       {
+        href: "/overtime",
+        label: "อนุมัติ OT",
+        icon: Clock4,
+        description: "ใบ OT ที่พนักงานแจ้งไว้ กดอนุมัติว่าทำจริง และสรุปยอดรายเดือน",
+        minRole: "admin",
+      },
+      {
         href: "/shifts",
         label: "จัดวันหยุด",
         icon: CalendarClock,
