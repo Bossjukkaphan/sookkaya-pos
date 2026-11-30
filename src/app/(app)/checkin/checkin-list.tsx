@@ -5,12 +5,16 @@ import { useState, useTransition } from "react"
 import { toast } from "sonner"
 
 import { addStaffMember, checkOut, toggleCheckin } from "./checkin-actions"
+import { cancelOvertime, fileOvertime } from "./overtime-actions"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { lockedReason, type IdentityLink } from "@/lib/staff-month"
+import { canFileOvertime, otStatusLabel } from "@/lib/overtime"
 
 type Person = { id: string; name: string; role?: string }
+/** ใบ OT ของวันนั้น — amount คิดมาจาก view v_overtime แล้ว ห้ามคูณซ้ำที่นี่ */
+type OvertimeDay = { id: string; staffId: string; status: string; amount: number }
 type AttendanceRow = {
   id: string
   therapist_id: string | null
@@ -34,6 +38,8 @@ export function CheckinList({
   monthCount,
   planOf = {},
   links = [],
+  today,
+  overtime = [],
 }: {
   workDate: string
   therapists: Person[]
@@ -44,6 +50,10 @@ export function CheckinList({
   links?: IdentityLink[]
   /** แผนวันหยุดของวันนี้จากหน้า /shifts — "off" | "leave" ต่อคน */
   planOf?: Record<string, string>
+  /** วันนี้ตามเวลาไทย — ใช้ตัดสินว่าแจ้ง OT ของวันที่เปิดอยู่ได้ไหม */
+  today: string
+  /** ใบ OT ของวันที่เปิดอยู่ */
+  overtime?: OvertimeDay[]
 }) {
   const router = useRouter()
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -64,6 +74,30 @@ export function CheckinList({
         kind === "therapist" ? { therapistId: person.id } : { staffId: person.id },
         !current
       )
+      if (r.ok) router.refresh()
+      else toast.error(r.error)
+      setBusyId(null)
+    })
+  }
+
+  function onFileOvertime(person: Person) {
+    setBusyId(`ot-${person.id}`)
+    startTransition(async () => {
+      const r = await fileOvertime(workDate, person.id)
+      if (r.ok) {
+        toast.success(`แจ้ง OT ของ ${person.name} แล้ว — รอเจ้าของร้านอนุมัติ`)
+        router.refresh()
+      } else {
+        toast.error(r.error)
+      }
+      setBusyId(null)
+    })
+  }
+
+  function onCancelOvertime(ot: OvertimeDay) {
+    setBusyId(`ot-${ot.staffId}`)
+    startTransition(async () => {
+      const r = await cancelOvertime(ot.id)
       if (r.ok) router.refresh()
       else toast.error(r.error)
       setBusyId(null)
@@ -107,6 +141,17 @@ export function CheckinList({
     })
     // วางแผนหยุดไว้ (หน้า /shifts) — ไม่ต้องติ๊ก แต่ถ้ามาจริงก็ยังเช็คอินทับได้
     const plan = planOf[person.id]
+    // OT มีได้เฉพาะฝั่งพนักงาน — วันที่ลงเป็นหมอได้ค่ามือเต็มไปแล้ว จึงไม่มี OT
+    const ot = kind === "staff" ? overtime.find((o) => o.staffId === person.id) : undefined
+    const otBlocked =
+      kind === "staff"
+        ? canFileOvertime({
+            checkedInAsStaff: Boolean(row),
+            existing: Boolean(ot),
+            workDate,
+            today,
+          })
+        : "ไม่ใช่พนักงาน"
     return (
       <li key={person.id} className="flex items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
@@ -139,9 +184,42 @@ export function CheckinList({
                     : "ยังไม่เช็คอิน"}
               {days > 0 && ` · เดือนนี้มา ${days} วัน`}
             </p>
+            {ot && (
+              <p className="text-xs">
+                {ot.status === "approved" ? (
+                  <span className="text-emerald-700">✅ OT {ot.amount} ฿</span>
+                ) : ot.status === "rejected" ? (
+                  <span className="text-slate-500">✖ OT ไม่อนุมัติ</span>
+                ) : (
+                  <span className="text-amber-700">⏳ OT {otStatusLabel(ot.status)}</span>
+                )}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex shrink-0 gap-1.5">
+          {ot && ot.status === "pending" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-amber-700"
+              disabled={busyId === `ot-${person.id}`}
+              onClick={() => onCancelOvertime(ot)}
+            >
+              ยกเลิก OT
+            </Button>
+          )}
+          {!ot && kind === "staff" && !otBlocked && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-sky-700"
+              disabled={busyId === `ot-${person.id}`}
+              onClick={() => onFileOvertime(person)}
+            >
+              + แจ้ง OT
+            </Button>
+          )}
           {row && !row.checked_out_at && (
             <Button
               size="sm"
@@ -190,6 +268,10 @@ export function CheckinList({
           <CardTitle className="text-base">
             🧑‍💼 พนักงาน ({staffIn}/{staff.length} มา)
           </CardTitle>
+          <p className="text-xs text-slate-500">
+            ปุ่ม &quot;+ แจ้ง OT&quot; ขึ้นหลังติ๊กเข้างานแล้ว · แจ้งได้ตั้งแต่ 1 ธ.ค. 2569
+            และแจ้งล่วงหน้าไม่ได้ · เจ้าของร้านเป็นคนกดอนุมัติ
+          </p>
         </CardHeader>
         <CardContent className="px-0">
           {staff.length === 0 && (

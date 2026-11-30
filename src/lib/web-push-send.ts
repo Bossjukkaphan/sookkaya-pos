@@ -42,7 +42,7 @@ export type PushResult = { sent: number; failed: number; removed: number }
  */
 export async function sendPushToStaff(payload: PushPayload): Promise<PushResult> {
   try {
-    return await sendPushToStaffInner(payload)
+    return await sendToSubscriptions(payload, null)
   } catch (e) {
     // ห้าม throw ออกไปเด็ดขาด — ผู้เรียกคือการจองของลูกค้า (ต้องสำเร็จเสมอ)
     // และ cron ที่จองสิทธิ์ส่งไว้ก่อนแล้ว (throw = วันนั้นไม่มีใครได้รับอะไรเลย)
@@ -51,16 +51,49 @@ export async function sendPushToStaff(payload: PushPayload): Promise<PushResult>
   }
 }
 
-async function sendPushToStaffInner(payload: PushPayload): Promise<PushResult> {
+/**
+ * ส่งถึง "เครื่องของเจ้าของร้านเท่านั้น" — ใช้กับเรื่องที่มีแต่ Boss ตัดสินได้ เช่นอนุมัติ OT
+ *
+ * ทำไมไม่ใช้ sendPushToStaff: ตัวนั้นยิงทุกเครื่องที่เปิดเตือนไว้ รวมเครื่องหน้าร้าน
+ * ซึ่งจะเด้งคำขอที่พนักงานเพิ่งกรอกเองกลับไปให้ตัวเอง (กวนและไม่มีประโยชน์)
+ *
+ * ไม่มี admin คนไหนเปิดเตือนไว้ = คืนศูนย์เงียบ ๆ ไม่ใช่ error — การกรอก OT
+ * ต้องสำเร็จเสมอแม้ไม่มีใครได้รับการแจ้งเตือน
+ */
+export async function sendPushToAdmins(payload: PushPayload): Promise<PushResult> {
+  try {
+    const db = createServiceClient()
+    const { data: admins, error } = await db
+      .from("profiles")
+      .select("id")
+      .eq("role", "admin")
+    if (error) {
+      console.error("web-push: อ่านรายชื่อเจ้าของร้านไม่สำเร็จ", error.message)
+      return { sent: 0, failed: 0, removed: 0 }
+    }
+    const ids = (admins ?? []).map((a) => a.id)
+    if (ids.length === 0) return { sent: 0, failed: 0, removed: 0 }
+    return await sendToSubscriptions(payload, ids)
+  } catch (e) {
+    // ห้าม throw — ผู้เรียกคือการกรอก OT ของพนักงาน ต้องบันทึกสำเร็จเสมอ
+    console.error("web-push: ส่งถึงเจ้าของร้านล้มเหลวแบบไม่คาดคิด", e)
+    return { sent: 0, failed: 0, removed: 0 }
+  }
+}
+
+/** ส่งจริง — userIds = null คือทุกเครื่อง, มีลิสต์ = เฉพาะเครื่องของคนเหล่านั้น */
+async function sendToSubscriptions(
+  payload: PushPayload,
+  userIds: string[] | null
+): Promise<PushResult> {
   const empty: PushResult = { sent: 0, failed: 0, removed: 0 }
   if (!vapidReady()) {
     console.error("web-push: ยังไม่ได้ตั้ง VAPID keys — ข้ามการส่ง")
     return empty
   }
   const db = createServiceClient()
-  const { data: subs, error } = await db
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
+  const query = db.from("push_subscriptions").select("id, endpoint, p256dh, auth")
+  const { data: subs, error } = await (userIds ? query.in("user_id", userIds) : query)
   if (error) {
     console.error("web-push: อ่านรายชื่อเครื่องไม่สำเร็จ", error.message)
     return empty

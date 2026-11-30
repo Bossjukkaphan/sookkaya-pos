@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   birthdayPushPayload,
   bookingPushPayload,
+  overtimePushPayload,
   pendingReminderPayload,
 } from "./push-message"
 
@@ -119,5 +120,26 @@ describe("birthdayPushPayload", () => {
 
   it("tag คงที่ต่อวัน — เตือนซ้ำทับอันเดิม ไม่กองเป็นตับ", () => {
     expect(birthdayPushPayload(["น้ำ"])?.tag).toBe("birthday-today")
+  })
+})
+
+describe("overtimePushPayload", () => {
+  it("พาไปหน้าอนุมัติ และบอกครบในบรรทัดเดียวจากหน้าจอล็อก", () => {
+    const p = overtimePushPayload({
+      staffName: "กี้ รีเซฟชั่น",
+      workDate: "2026-12-06",
+      amount: 100,
+    })
+    expect(p.title).toContain("OT")
+    expect(p.body).toContain("กี้ รีเซฟชั่น")
+    expect(p.body).toContain("100")
+    expect(p.url).toBe("/overtime")
+    // เรื่องเดียวกันไม่กองเป็นตับบนหน้าจอล็อก
+    expect(p.tag).toBe("ot-pending")
+  })
+
+  it("ไม่มีชื่อ = ไม่โชว์ช่องว่าง", () => {
+    const p = overtimePushPayload({ staffName: "  ", workDate: "2026-12-06", amount: 100 })
+    expect(p.body).toContain("พนักงาน")
   })
 })

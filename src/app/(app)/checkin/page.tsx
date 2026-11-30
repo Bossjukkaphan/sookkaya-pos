@@ -30,6 +30,7 @@ export default async function CheckinPage({
     { data: attendance },
     { data: monthRows },
     { data: dayPlans },
+    { data: overtime },
   ] = await Promise.all([
       supabase
         .from("therapists")
@@ -54,6 +55,11 @@ export default async function CheckinPage({
       supabase
         .from("shift_plans")
         .select("therapist_id, staff_id, plan")
+        .eq("work_date", workDate),
+      // ใบ OT ของวันนั้น — ยอดเงินมาจาก view ที่คิดมาแล้ว หน้าจอไม่คูณเอง
+      supabase
+        .from("v_overtime")
+        .select("id, staff_id, status, amount")
         .eq("work_date", workDate),
     ])
 
@@ -127,6 +133,13 @@ export default async function CheckinPage({
           .filter((s) => s.therapist_id)
           .map((s) => ({ staffId: s.id, therapistId: s.therapist_id! }))}
         monthCount={Object.fromEntries(monthCount)}
+        today={today}
+        overtime={(overtime ?? []).map((o) => ({
+          id: o.id!,
+          staffId: o.staff_id!,
+          status: o.status ?? "",
+          amount: Number(o.amount ?? 0),
+        }))}
         planOf={Object.fromEntries(
           (dayPlans ?? []).map((p) => [(p.therapist_id ?? p.staff_id)!, p.plan])
         )}

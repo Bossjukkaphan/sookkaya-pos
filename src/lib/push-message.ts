@@ -71,3 +71,21 @@ export function birthdayPushPayload(names: string[]): PushPayload | null {
     tag: "birthday-today",
   }
 }
+
+/** คำขอ OT ใหม่ที่รอเจ้าของร้านอนุมัติ — คนเดียวที่อนุมัติได้คือ Boss
+ *  จึงต้องเด้งถึงมือถือเขาแม้ไม่มีใครเปิดเว็บไว้ (ดู sendPushToAdmins)
+ *  ยอดเงินมาจาก view v_overtime ที่คิดมาแล้ว — ที่นี่ไม่คูณอะไรเอง */
+export function overtimePushPayload(input: {
+  staffName: string
+  workDate: string
+  amount: number
+}): PushPayload {
+  const name = input.staffName.trim() || "พนักงาน"
+  return {
+    title: "🕒 มีคำขอ OT รออนุมัติ",
+    body: `${name} · ${formatThaiDate(input.workDate)} · ${input.amount} ฿ — แตะเพื่อกดอนุมัติ`,
+    url: "/overtime",
+    // เรื่องเดียวกันทับอันเดิมเสมอ ไม่กองเป็นตับบนหน้าจอล็อก
+    tag: "ot-pending",
+  }
+}

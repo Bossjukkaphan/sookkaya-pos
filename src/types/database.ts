@@ -739,6 +739,70 @@ export type Database = {
           },
         ]
       }
+      overtime_requests: {
+        Row: {
+          decided_at: string | null
+          decided_by: string | null
+          hours: number | null
+          id: string
+          note: string | null
+          rate_per_hour: number | null
+          requested_at: string
+          requested_by: string | null
+          staff_id: string
+          status: string
+          work_date: string
+        }
+        Insert: {
+          decided_at?: string | null
+          decided_by?: string | null
+          hours?: number | null
+          id?: string
+          note?: string | null
+          rate_per_hour?: number | null
+          requested_at?: string
+          requested_by?: string | null
+          staff_id: string
+          status?: string
+          work_date: string
+        }
+        Update: {
+          decided_at?: string | null
+          decided_by?: string | null
+          hours?: number | null
+          id?: string
+          note?: string | null
+          rate_per_hour?: number | null
+          requested_at?: string
+          requested_by?: string | null
+          staff_id?: string
+          status?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month_days"
+            referencedColumns: ["staff_id"]
+          },
+        ]
+      }
       payout_confirmations: {
         Row: {
           computed_amount: number
@@ -1930,6 +1994,46 @@ export type Database = {
         }
         Relationships: []
       }
+      v_overtime: {
+        Row: {
+          amount: number | null
+          decided_at: string | null
+          decided_by: string | null
+          hours: number | null
+          id: string | null
+          note: string | null
+          rate_per_hour: number | null
+          requested_at: string | null
+          requested_by: string | null
+          staff_id: string | null
+          staff_name: string | null
+          status: string | null
+          work_date: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month_days"
+            referencedColumns: ["staff_id"]
+          },
+        ]
+      }
       v_point_balances: {
         Row: {
           balance: number | null
@@ -2163,7 +2267,17 @@ export type Database = {
         Returns: Json
       }
       next_receipt_no: { Args: { p_date?: string }; Returns: string }
+      ot_amount: { Args: { p_hours: number; p_rate: number }; Returns: number }
       promo_key: { Args: { txt: string }; Returns: string }
+      setting_numeric: {
+        Args: { p_default: number; p_key: string }
+        Returns: number
+      }
+      staff_daily_rate: { Args: { p_base: number }; Returns: number }
+      staff_net_salary: {
+        Args: { p_base: number; p_therapist_days: number }
+        Returns: number
+      }
       staff_salary_expected: { Args: { p_month: string }; Returns: number }
       trigger_cron_route: {
         Args: { url_secret_name: string }
