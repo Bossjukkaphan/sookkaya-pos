@@ -57,6 +57,18 @@ with expected(check_name, expected_value) as (values
   -- (จำนวนวันในเดือนไม่เกิน 31 ยอดหักจึงน้อยกว่าเงินเดือนเสมอ) เก็บไว้เป็นด่านกันการแก้ view
   -- ในอนาคต: ถ้าใครถอด greatest() ออก ด่านนี้จะ FAIL ทันทีที่ข้อมูลเข้าเงื่อนไข
   ('staff_month_negative_salary', 0),
+  -- ── ระบบ OT (เริ่ม 1 ธ.ค. 2569 · ดู migration 20261201100000) ──
+  -- ใบที่อนุมัติแล้วต้องมีวันเข้างานฝั่งพนักงานรองรับทุกใบ
+  -- (ลบแถว attendance ทีหลังไม่ถูกบล็อก เพราะเจ้าของร้านต้องแก้ข้อมูลผิดได้
+  --  ด่านนี้คือตัวทำให้ใบที่ลอยโดดโผล่ให้เห็น ไม่ใช่ซ่อนไว้)
+  ('ot_approved_without_attendance', 0),
+  -- ของเก่าก่อนวันเริ่มระบบต้องไม่มีสักใบ
+  ('ot_before_start_date', 0),
+  -- amount ใน v_overtime ต้องตรงกับ ชั่วโมง × เรต ที่คิดสดจากตารางดิบ
+  -- (คิดด้วยเลขคณิตตรง ๆ ที่นี่ ไม่เรียก ot_amount ที่ view ใช้ ไม่งั้นเทียบกับตัวเอง)
+  ('ot_view_amount_mismatch', 0),
+  -- ยอด OT ที่ v_staff_month บวกให้ ต้องตรงกับยอดที่นับใหม่จากตารางดิบรายคนรายเดือน
+  ('ot_month_in_staff_view_mismatch', 0),
   ('commission_2026_06',  140415),
   ('expenses_fixed_06',   104648),
   -- Excel เดิมไม่มีงวด "ค่ามือพนักงานนวด 1-10/6/69" 42,935 บาท — เจ้าของร้านยืนยัน
@@ -507,6 +519,41 @@ actual(check_name, actual_value) as (
   select 'staff_month_negative_salary', count(*)
   from public.v_staff_month
   where net_salary < 0
+
+  union all
+  select 'ot_approved_without_attendance', count(*)
+  from public.overtime_requests o
+  where o.status = 'approved'
+    and not exists (
+      select 1 from public.attendance a
+      where a.staff_id = o.staff_id and a.work_date = o.work_date
+    )
+
+  union all
+  select 'ot_before_start_date', count(*)
+  from public.overtime_requests
+  where work_date < date '2026-12-01'
+
+  union all
+  select 'ot_view_amount_mismatch', count(*)
+  from public.v_overtime v
+  join public.overtime_requests o on o.id = v.id
+  where v.amount <> round(coalesce(o.hours, 0) * coalesce(o.rate_per_hour, 0))
+
+  union all
+  -- คิดยอด OT ของเดือนใหม่จากตารางดิบ แล้วเทียบกับที่ view บวกให้
+  select 'ot_month_in_staff_view_mismatch', count(*)
+  from public.v_staff_month vm
+  left join lateral (
+    select coalesce(sum(round(coalesce(o.hours, 0) * coalesce(o.rate_per_hour, 0))), 0) as amount,
+           count(*) as days
+    from public.overtime_requests o
+    where o.staff_id = vm.staff_id
+      and o.status = 'approved'
+      and date_trunc('month', o.work_date)::date = vm.month
+  ) raw on true
+  where vm.ot_amount <> raw.amount
+     or vm.ot_days <> raw.days
 )
 select
   e.check_name,
