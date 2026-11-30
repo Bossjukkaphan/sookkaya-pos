@@ -129,20 +129,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "attendance_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month"
-            referencedColumns: ["staff_id"]
-          },
-          {
-            foreignKeyName: "attendance_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month_days"
-            referencedColumns: ["staff_id"]
-          },
-          {
             foreignKeyName: "attendance_therapist_id_fkey"
             columns: ["therapist_id"]
             isOneToOne: false
@@ -751,20 +737,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
-            columns: ["sold_by_staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month"
-            referencedColumns: ["staff_id"]
-          },
-          {
-            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
-            columns: ["sold_by_staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month_days"
-            referencedColumns: ["staff_id"]
-          },
-          {
             foreignKeyName: "member_topups_sold_by_therapist_id_fkey"
             columns: ["sold_by_therapist_id"]
             isOneToOne: false
@@ -820,20 +792,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "overtime_requests_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month"
-            referencedColumns: ["staff_id"]
-          },
-          {
-            foreignKeyName: "overtime_requests_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month_days"
-            referencedColumns: ["staff_id"]
           },
         ]
       }
@@ -1694,20 +1652,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "shift_plans_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month"
-            referencedColumns: ["staff_id"]
-          },
-          {
-            foreignKeyName: "shift_plans_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month_days"
-            referencedColumns: ["staff_id"]
-          },
-          {
             foreignKeyName: "shift_plans_therapist_id_fkey"
             columns: ["therapist_id"]
             isOneToOne: false
@@ -1783,20 +1727,6 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "staff_pay_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: true
-            referencedRelation: "v_staff_month"
-            referencedColumns: ["staff_id"]
-          },
-          {
-            foreignKeyName: "staff_pay_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: true
-            referencedRelation: "v_staff_month_days"
-            referencedColumns: ["staff_id"]
           },
         ]
       }
@@ -2052,20 +1982,6 @@ export type Database = {
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "overtime_requests_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month"
-            referencedColumns: ["staff_id"]
-          },
-          {
-            foreignKeyName: "overtime_requests_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "v_staff_month_days"
-            referencedColumns: ["staff_id"]
-          },
         ]
       }
       v_package_commission_month: {
@@ -2162,6 +2078,8 @@ export type Database = {
           net_salary: number | null
           ot_amount: number | null
           ot_days: number | null
+          package_commission: number | null
+          package_topups: number | null
           reception_days: number | null
           role: string | null
           salary_deduction: number | null
@@ -2187,6 +2105,7 @@ export type Database = {
           month: string | null
           name: string | null
           ot_days: number | null
+          package_topups: number | null
           reception_days: number | null
           role: string | null
           staff_id: string | null

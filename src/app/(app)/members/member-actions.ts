@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server"
 import { addMonths, todayInShopTz } from "@/lib/datetime"
 import { MEMBER_TIERS, REAL_MONEY_METHODS } from "@/lib/constants"
 import { pointExpiryDate, pointsForBaht } from "@/lib/points"
+import { parseSellerValue } from "@/lib/package-commission"
 import { getMyProfile } from "@/lib/auth"
 
 export type TopupResult = { ok: true } | { ok: false; error: string }
@@ -28,6 +29,11 @@ export async function createTopup(formData: FormData): Promise<TopupResult> {
 
   const topupDate = todayInShopTz()
 
+  // ใครเชียร์ขายใบนี้ (ไม่บังคับ) — ค่าที่พาร์สไม่ได้ถือว่า "ยังไม่ระบุ" ไม่ใช่ error
+  // เพราะคอมเป็นเรื่องรองจากการรับเงิน การเติมเงินของลูกค้าต้องสำเร็จเสมอ
+  // เติมย้อนหลังได้ทีหลังที่หน้า /packages
+  const seller = parseSellerValue(String(formData.get("sold_by") ?? ""))
+
   const { data: topup, error } = await supabase
     .from("member_topups")
     .insert({
@@ -40,6 +46,8 @@ export async function createTopup(formData: FormData): Promise<TopupResult> {
       bonus_added: tier.bonus,
       expiry_date: addMonths(topupDate, tier.months),
       notes: String(formData.get("notes") ?? "").trim() || null,
+      sold_by_staff_id: seller?.kind === "reception" ? seller.id : null,
+      sold_by_therapist_id: seller?.kind === "therapist" ? seller.id : null,
     })
     .select("id")
     .single()
@@ -66,6 +74,7 @@ export async function createTopup(formData: FormData): Promise<TopupResult> {
     .eq("id", customerId)
 
   revalidatePath("/members")
+  revalidatePath("/packages") // ยอดคอมแพ็กเกจของเดือนนี้ขยับตาม
   revalidatePath(`/customers/${customerId}`)
   return { ok: true }
 }

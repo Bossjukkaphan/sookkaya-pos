@@ -110,10 +110,13 @@ export default async function StaffMonthPage({
   const guaranteeDays = Number(summary?.guarantee_days ?? 0)
   // จำนวนวัน OT อยู่ใน view ทั้งสองชั้น (ไม่ใช่ยอดเงิน) — ผู้จัดการจึงเห็นด้วย
   const otDays = Number(summary?.ot_days ?? 0)
+  // จำนวนใบที่เชียร์ขายได้อยู่ใน view ทั้งสองชั้น (ไม่ใช่ยอดเงิน) — ผู้จัดการเห็นด้วย
+  const packageTopups = Number(summary?.package_topups ?? 0)
   // คอลัมน์เงินเดือนมีเฉพาะใน v_staff_month — ผู้จัดการอ่าน view อีกตัวจึงไม่มีช่องเหล่านี้
   const pay = isAdmin && summary && "base_salary" in summary ? summary : null
   const baseSalary = Number(pay?.base_salary ?? 0)
   const otAmount = Number(pay?.ot_amount ?? 0)
+  const packageCommission = Number(pay?.package_commission ?? 0)
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -153,9 +156,8 @@ export default async function StaffMonthPage({
         </Card>
       ) : (
         <>
-          <div
-            className={`grid grid-cols-2 gap-3 ${isAdmin ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}
-          >
+          {/* 5 การ์ด (6 เมื่อเป็นเจ้าของร้าน) — 3 คอลัมน์ลงตัวกว่าการเรียงเป็นแถวเดียว */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatCard label="วันหมอ" value={`${therapistDays} วัน`} tone="good" />
             <StatCard label="วันรีเซป" value={`${receptionDays} วัน`} />
             <StatCard
@@ -163,6 +165,7 @@ export default async function StaffMonthPage({
               value={`${otDays} วัน`}
               hint={otDays > 0 ? "อนุมัติแล้วเท่านั้น" : undefined}
             />
+            <StatCard label="เชียร์แพ็กเกจ" value={`${packageTopups} ใบ`} />
             <StatCard
               label="ค่ามือรวม"
               value={`${formatBaht(commission)} ฿`}
@@ -239,6 +242,10 @@ export default async function StaffMonthPage({
                   <li className="flex justify-between">
                     <span>OT ที่อนุมัติแล้ว ({otDays} วัน)</span>
                     <span>{formatBaht(otAmount)} ฿</span>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>คอมเชียร์แพ็กเกจ 3% ({packageTopups} ใบ)</span>
+                    <span>{formatBaht(packageCommission)} ฿</span>
                   </li>
                   <li className="flex justify-between border-t pt-1 text-base font-bold">
                     <span>รวมรับจริงเดือนนี้</span>

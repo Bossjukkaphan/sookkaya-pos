@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { MemberListItem } from "@/lib/member-list"
 import { isCreditFrozen } from "@/lib/member-credit"
+import { sellerOptions } from "@/lib/package-commission"
 
 export const metadata = { title: "สมาชิก · สุขกายา POS" }
 
@@ -20,7 +21,13 @@ export default async function MembersPage() {
   // 1,000 แถวของ supabase-js ไปแล้ว ถ้าดึงทั้งหมดมากรองในหน้าเว็บ สมาชิกที่ชื่อเรียงท้ายสุด
   // จะถูกตัดทิ้งเงียบๆ แล้วยอดเครดิตคงค้างจะต่ำกว่าความจริงโดยไม่มีอะไรเตือน
   // จึงต้องกรองใน SQL ให้เหลือเฉพาะคนที่มีเครดิตจริง (42 แถว)
-  const [{ data: active }, { data: topups }] = await Promise.all([
+  const [
+    { data: active },
+    { data: topups },
+    { data: sellerStaff },
+    { data: sellerTherapists },
+    { data: todayAttendance },
+  ] = await Promise.all([
     supabase
       .from("member_balances")
       .select("customer_id, name, nickname, phone, credit_balance, next_expiry, credit_expired")
@@ -31,6 +38,15 @@ export default async function MembersPage() {
       .select("id, topup_date, tier, cash_received, credit_added, bonus_added, expiry_date, customer_id, payment_method")
       .order("topup_date", { ascending: false })
       .limit(30),
+    // ตัวเลือก "ใครเชียร์ขาย" — คนที่เข้างานวันนี้ถูกดันขึ้นหัวลิสต์
+    supabase
+      .from("staff_members")
+      .select("id, name")
+      .eq("is_active", true)
+      .order("sort")
+      .order("name"),
+    supabase.from("therapists").select("id, name").eq("status", "active").order("name"),
+    supabase.from("attendance").select("staff_id, therapist_id").eq("work_date", today),
   ])
 
   const members = active ?? []
@@ -154,7 +170,18 @@ export default async function MembersPage() {
         </TabsList>
 
         <TabsContent value="topup" className="pt-4">
-          <TopupForm />
+          <TopupForm
+            sellers={sellerOptions({
+              staff: sellerStaff ?? [],
+              therapists: sellerTherapists ?? [],
+              workedStaffIds: (todayAttendance ?? [])
+                .map((a) => a.staff_id)
+                .filter((id): id is string => Boolean(id)),
+              workedTherapistIds: (todayAttendance ?? [])
+                .map((a) => a.therapist_id)
+                .filter((id): id is string => Boolean(id)),
+            })}
+          />
         </TabsContent>
 
         <TabsContent value="members" className="pt-4">

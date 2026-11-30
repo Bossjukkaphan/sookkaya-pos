@@ -9,6 +9,7 @@ import { createClient } from "@/lib/supabase/client"
 import { MEMBER_TIERS, REAL_MONEY_METHODS, formatBaht } from "@/lib/constants"
 import { ilikeOr } from "@/lib/search"
 import { addMonths, formatThaiDate, todayInShopTz } from "@/lib/datetime"
+import { sellerLabel, type SellerOption } from "@/lib/package-commission"
 import { SimilarPhoneHint } from "@/components/similar-phone-hint"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -17,7 +18,7 @@ import { Card, CardContent } from "@/components/ui/card"
 
 type Match = { id: string; name: string; nickname: string | null; phone: string | null }
 
-export function TopupForm() {
+export function TopupForm({ sellers = [] }: { sellers?: SellerOption[] }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [search, setSearch] = useState("")
@@ -207,6 +208,42 @@ export function TopupForm() {
           ))}
         </div>
       </fieldset>
+
+      {sellers.length > 0 && (
+        <div className="space-y-2">
+          <Label htmlFor="topup_sold_by">ใครเชียร์ขาย (ไม่บังคับ)</Label>
+          <select
+            id="topup_sold_by"
+            name="sold_by"
+            className="h-11 w-full rounded-md border border-input bg-transparent px-3 text-sm outline-none"
+            defaultValue=""
+          >
+            <option value="">— ยังไม่ระบุ —</option>
+            <optgroup label="เข้างานวันนี้">
+              {sellers
+                .filter((o) => o.worked)
+                .map((o) => (
+                  <option key={`${o.kind}:${o.id}`} value={`${o.kind}:${o.id}`}>
+                    {o.name} · {sellerLabel(o.kind)}
+                  </option>
+                ))}
+            </optgroup>
+            <optgroup label="คนอื่น">
+              {sellers
+                .filter((o) => !o.worked)
+                .map((o) => (
+                  <option key={`${o.kind}:${o.id}`} value={`${o.kind}:${o.id}`}>
+                    {o.name} · {sellerLabel(o.kind)}
+                  </option>
+                ))}
+            </optgroup>
+          </select>
+          <p className="text-xs text-slate-500">
+            ขายได้ก่อนนวด = พนักงานต้อนรับ · ขายได้หลังนวดโดยมีหมอมาด้วย = หมอคนนั้น ·
+            ลืมใส่ไม่เป็นไร เติมย้อนหลังได้ที่หน้าคอมแพ็กเกจ
+          </p>
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="topup_notes">หมายเหตุ</Label>
