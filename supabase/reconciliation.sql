@@ -455,12 +455,22 @@ actual(check_name, actual_value) as (
   )
 
   union all
+  -- ตรวจ "คุณสมบัติ" ไม่ใช่ "การสะกด": Postgres เก็บ reloptions เป็นข้อความที่คนพิมพ์
+  -- `security_invoker = on` กับ `= true` ให้ผลเหมือนกันเป๊ะแต่เก็บคนละข้อความ
+  -- ของเดิมเทียบกับ array['security_invoker=true'] ตรง ๆ จึงฟ้อง FAIL ให้ view ที่เขียน on
+  -- ทั้งที่ RLS ทำงานถูก (เจอจริง 30 พ.ย. 2569 ตอนรันไฟล์นี้ครบทั้ง 50 ข้อครั้งแรก — ห้า view
+  -- ของเฟส 1-3 เขียน on) · ตัวใหม่ยังจับ view ที่ "ไม่มีตัวเลือกนี้" หรือ "ตั้งเป็นเท็จ" ได้เหมือนเดิม
   select 'views_without_security_invoker', count(*)
   from pg_class c
   join pg_namespace nsp on nsp.oid = c.relnamespace
   where nsp.nspname = 'public'
     and c.relkind = 'v'
-    and c.reloptions is distinct from array['security_invoker=true']::text[]
+    and coalesce((
+      select lower(split_part(opt, '=', 2))
+      from unnest(coalesce(c.reloptions, array[]::text[])) as opt
+      where split_part(opt, '=', 1) = 'security_invoker'
+      limit 1
+    ), 'missing') not in ('true', 'on', '1', 'yes')
 
   union all
   select 'bill_payments_orphaned', count(*)
