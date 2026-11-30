@@ -8,19 +8,21 @@ import { getMyProfile } from "@/lib/auth"
 /**
  * แก้เงินเดือนตั้งต้น + สถานะยังทำงานของพนักงานประจำ
  *
- * base_salary ใช้เป็นยอดคาดหวังตอนยืนยันการจ่ายเงินเดือน (ดู payout-amounts.ts)
+ * เงินเดือนอยู่ในตาราง staff_pay ที่ RLS เปิดให้เฉพาะ admin (ดู migration
+ * 20261130100000) ส่วน is_active อยู่ใน staff_members ซึ่งเปิดกว้างเพราะหน้าเช็คอินต้องใช้
+ * ยอดคาดหวังตอนยืนยันการจ่ายอ่านผ่าน staff_salary_expected() (ดู payout-amounts.ts)
  * ปิด is_active = ลาออก → หลุดจากยอดคาดหวังเดือนถัดไปเอง งวดเก่าไม่กระทบเพราะยอดถูกแช่แข็งแล้ว
  *
- * ตาราง staff_members RLS เปิดกว้างให้ authenticated (จำเป็นสำหรับหน้าเช็คอิน)
- * จึงต้องกันสิทธิ์ใน action นี้แทน — เฉพาะผู้จัดการ/เจ้าของร้าน
+ * เฉพาะเจ้าของร้าน: บัญชี manager คือบัญชีที่พนักงานหน้าร้านใช้ร่วมกัน จึงต้องแก้เงินเดือนไม่ได้
+ * RLS ของ staff_pay กันไว้อีกชั้นอยู่แล้ว ด่านตรงนี้มีไว้ให้ข้อความ error อ่านรู้เรื่อง
  */
 export async function updateStaffMember(
   id: string,
   input: { baseSalary: number; isActive: boolean }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await getMyProfile()
-  if (!me || !["admin", "manager"].includes(me.role)) {
-    return { ok: false, error: "เฉพาะผู้จัดการ/เจ้าของร้านเท่านั้น" }
+  if (!me || me.role !== "admin") {
+    return { ok: false, error: "เฉพาะเจ้าของร้านเท่านั้น" }
   }
   if (!Number.isFinite(input.baseSalary) || input.baseSalary < 0) {
     return { ok: false, error: "เงินเดือนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป" }
@@ -29,11 +31,22 @@ export async function updateStaffMember(
   const supabase = await createClient()
   const { data: updated, error } = await supabase
     .from("staff_members")
-    .update({ base_salary: input.baseSalary, is_active: input.isActive })
+    .update({ is_active: input.isActive })
     .eq("id", id)
     .select("id")
   if (error) return { ok: false, error: error.message }
   if (!updated || updated.length === 0) return { ok: false, error: "ไม่พบพนักงานคนนี้" }
+
+  const { error: payErr } = await supabase.from("staff_pay").upsert(
+    {
+      staff_id: id,
+      base_salary: input.baseSalary,
+      updated_at: new Date().toISOString(),
+      updated_by: me.full_name ?? me.email ?? null,
+    },
+    { onConflict: "staff_id" }
+  )
+  if (payErr) return { ok: false, error: payErr.message }
 
   revalidatePath("/team")
   revalidatePath("/commission") // ยอดคาดหวังงวดเงินเดือนเปลี่ยนตาม

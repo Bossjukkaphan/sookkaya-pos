@@ -114,7 +114,9 @@ export async function updateBillPaymentMethod(
   const { error } = await supabase.rpc("update_bill_payment_method", {
     p_payment_id: paymentId,
     p_method: method,
-    p_edited_by: editedBy,
+    // p_edited_by เป็น `text` ใน Postgres จึงรับ NULL ได้ แต่ตัวสร้าง types เวอร์ชันใหม่
+    // เลิกใส่ `| null` ให้พารามิเตอร์ฟังก์ชัน — cast ไว้เพื่อคงพฤติกรรมเดิม (null คือ null)
+    p_edited_by: editedBy as string,
   })
   if (error) {
     // RLS ปฏิเสธเงียบถูกแปลงเป็น exception ในฟังก์ชัน — ไม่มีสถานะครึ่งเดียวให้ต้อง "กดซ้ำ" อีก
@@ -188,7 +190,9 @@ export async function updateBillPaymentAmount(
     p_payment_id: paymentId,
     p_amount: newAmount,
     p_reason: reasonLabel,
-    p_edited_by: profile.full_name ?? null,
+    // p_edited_by เป็น `text` ใน Postgres จึงรับ NULL ได้ แต่ตัวสร้าง types เวอร์ชันใหม่
+    // เลิกใส่ `| null` ให้พารามิเตอร์ฟังก์ชัน — cast ไว้เพื่อคงพฤติกรรมเดิม (null คือ null)
+    p_edited_by: (profile.full_name ?? null) as string,
   })
   if (error) {
     if (error.message.includes("NOT_MANAGER"))

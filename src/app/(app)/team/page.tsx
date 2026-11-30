@@ -65,7 +65,7 @@ export default async function TeamPage({
     { data: planRows },
   ] = await Promise.all([
       supabase.from("therapists").select("id, name, status").order("name"),
-      supabase.from("staff_members").select("id, name, role, base_salary, is_active").order("sort").order("name"),
+      supabase.from("staff_members").select("id, name, role, is_active").order("sort").order("name"),
       supabase
         .from("attendance")
         .select("work_date, therapist_id, staff_id, checked_in_at, checked_out_at, created_by")
@@ -131,6 +131,14 @@ export default async function TeamPage({
 
   const stars = pickStars(therapistRows)
   const roleOf = new Map((staff ?? []).map((s) => [s.id, s.role]))
+
+  // เงินเดือนอยู่คนละตารางเพราะ RLS เปิดให้เฉพาะ admin — ผู้จัดการจะได้ศูนย์แถวกลับมาเอง
+  // จึงไม่ต้องเขียนด่านสิทธิ์ซ้ำตรงนี้ ยิงเฉพาะตอนเป็น admin เพื่อไม่ให้เสียคิวรีเปล่า
+  const salaryOf = new Map<string, number>()
+  if (profile?.role === "admin") {
+    const { data: payRows } = await supabase.from("staff_pay").select("staff_id, base_salary")
+    for (const row of payRows ?? []) salaryOf.set(row.staff_id, Number(row.base_salary ?? 0))
+  }
 
   const totalDays = therapistRows.reduce((s, r) => s + r.daysWorked, 0) +
     staffRows.reduce((s, r) => s + r.daysWorked, 0)
@@ -286,13 +294,15 @@ export default async function TeamPage({
         </CardContent>
       </Card>
 
-      {profile && ["admin", "manager"].includes(profile.role) && (
+      {/* เงินเดือนเฉพาะเจ้าของร้าน — บัญชี manager คือบัญชีที่พนักงานหน้าร้านใช้ร่วมกัน
+          RLS ของ staff_pay กันไว้อีกชั้นแล้ว ตรงนี้คือไม่ให้การ์ดโผล่มาให้สับสน */}
+      {profile?.role === "admin" && (
         <StaffSalaryCard
           staff={(staff ?? []).map((s) => ({
             id: s.id,
             name: s.name,
             role: s.role,
-            base_salary: s.base_salary,
+            base_salary: salaryOf.get(s.id) ?? 0,
             is_active: s.is_active,
           }))}
         />

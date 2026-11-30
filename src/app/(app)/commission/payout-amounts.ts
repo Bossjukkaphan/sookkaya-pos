@@ -66,13 +66,18 @@ export async function computePayoutAmounts(
     return { computed, recorded }
   }
 
-  // เงินเดือน: ยอดคาดหวัง = เงินเดือนตั้งต้นรวมของพนักงานที่ยังทำงานอยู่
+  // เงินเดือน: ยอดคาดหวัง = เงินเดือนตั้งต้นรวมของพนักงานที่ยังทำงานอยู่ "หลังหักวันที่ไปเป็นหมอ"
   // คนลาออก (is_active=false) หลุดจากยอดเองโดยไม่ต้องทำอะไรเพิ่ม
-  const { data: staff, error: staffErr } = await supabase
-    .from("staff_members")
-    .select("base_salary")
-    .eq("is_active", true)
+  //
+  // คิดในฐานข้อมูลที่เดียว (staff_salary_expected) ไม่ใช่บวกเองที่นี่ เพราะ:
+  //  1. เงินเดือนรายคนอยู่ใน staff_pay ซึ่ง RLS เปิดให้เฉพาะ admin — ผู้จัดการจะอ่านไม่ได้เลย
+  //     ฟังก์ชันเป็น security definer จึงคืน "ยอดรวมก้อนเดียว" ให้ผู้จัดการได้โดยไม่เปิดรายคน
+  //  2. สูตรหักวันหมออยู่ใน v_staff_month ที่เดียว ห้ามเขียนซ้ำฝั่ง TypeScript
+  const { data: expected, error: staffErr } = await supabase.rpc("staff_salary_expected", {
+    p_month: `${month}-01`,
+  })
   if (staffErr) throw new Error(`อ่านเงินเดือนตั้งต้นไม่สำเร็จ: ${staffErr.message}`)
-  const computed = (staff ?? []).reduce((s, m) => s + (m.base_salary ?? 0), 0)
+  // numeric จาก Postgres มาเป็นสตริง ต้อง Number() เสมอ
+  const computed = Number(expected ?? 0)
   return { computed, recorded }
 }

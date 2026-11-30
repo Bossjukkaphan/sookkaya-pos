@@ -1,7 +1,3 @@
-/**
- * Types สร้างจาก Supabase schema
- * อัปเดตใหม่ด้วย: npx supabase gen types typescript --project-id jrioyrmicioqammeevgh
- */
 export type Json =
   | string
   | number
@@ -131,6 +127,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "attendance_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month_days"
+            referencedColumns: ["staff_id"]
           },
           {
             foreignKeyName: "attendance_therapist_id_fkey"
@@ -263,6 +273,45 @@ export type Database = {
           received_date?: string
         }
         Relationships: []
+      }
+      credit_expiry_alerts: {
+        Row: {
+          expiry_date: string
+          sent_at: string
+          source: string
+          threshold: number
+          topup_id: string
+        }
+        Insert: {
+          expiry_date: string
+          sent_at?: string
+          source: string
+          threshold: number
+          topup_id: string
+        }
+        Update: {
+          expiry_date?: string
+          sent_at?: string
+          source?: string
+          threshold?: number
+          topup_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_expiry_alerts_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "member_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_expiry_alerts_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "v_topup_balances"
+            referencedColumns: ["topup_id"]
+          },
+        ]
       }
       crm_contacts: {
         Row: {
@@ -523,6 +572,93 @@ export type Database = {
         }
         Relationships: []
       }
+      member_topup_adjustments: {
+        Row: {
+          created_at: string
+          delta: number
+          edited_by: string | null
+          id: string
+          reason: string | null
+          topup_id: string
+        }
+        Insert: {
+          created_at?: string
+          delta: number
+          edited_by?: string | null
+          id?: string
+          reason?: string | null
+          topup_id: string
+        }
+        Update: {
+          created_at?: string
+          delta?: number
+          edited_by?: string | null
+          id?: string
+          reason?: string | null
+          topup_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_topup_adjustments_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "member_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topup_adjustments_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "v_topup_balances"
+            referencedColumns: ["topup_id"]
+          },
+        ]
+      }
+      member_topup_edits: {
+        Row: {
+          created_at: string
+          edited_by: string | null
+          field: string
+          id: string
+          new_value: string | null
+          old_value: string | null
+          topup_id: string
+        }
+        Insert: {
+          created_at?: string
+          edited_by?: string | null
+          field: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          topup_id: string
+        }
+        Update: {
+          created_at?: string
+          edited_by?: string | null
+          field?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          topup_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_topup_edits_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "member_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topup_edits_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "v_topup_balances"
+            referencedColumns: ["topup_id"]
+          },
+        ]
+      }
       member_topups: {
         Row: {
           bonus_added: number
@@ -534,6 +670,7 @@ export type Database = {
           edited_by: string | null
           expiry_date: string
           id: string
+          is_active: boolean
           notes: string | null
           payment_method: string
           tier: string
@@ -549,6 +686,7 @@ export type Database = {
           edited_by?: string | null
           expiry_date: string
           id?: string
+          is_active?: boolean
           notes?: string | null
           payment_method: string
           tier: string
@@ -564,6 +702,7 @@ export type Database = {
           edited_by?: string | null
           expiry_date?: string
           id?: string
+          is_active?: boolean
           notes?: string | null
           payment_method?: string
           tier?: string
@@ -855,6 +994,13 @@ export type Database = {
             referencedRelation: "member_topups"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "point_transactions_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "v_topup_balances"
+            referencedColumns: ["topup_id"]
+          },
         ]
       }
       profiles: {
@@ -1143,6 +1289,52 @@ export type Database = {
         }
         Relationships: []
       }
+      sale_credit_allocations: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          sale_id: string
+          topup_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          sale_id: string
+          topup_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          sale_id?: string
+          topup_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_credit_allocations_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_credit_allocations_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "member_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_credit_allocations_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "v_topup_balances"
+            referencedColumns: ["topup_id"]
+          },
+        ]
+      }
       sales: {
         Row: {
           bed_id: string | null
@@ -1404,6 +1596,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "shift_plans_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "shift_plans_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_staff_month_days"
+            referencedColumns: ["staff_id"]
+          },
+          {
             foreignKeyName: "shift_plans_therapist_id_fkey"
             columns: ["therapist_id"]
             isOneToOne: false
@@ -1418,29 +1624,86 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          is_part_time: boolean
           name: string
           role: string
           sort: number
+          therapist_id: string | null
         }
         Insert: {
           base_salary?: number
           created_at?: string
           id?: string
           is_active?: boolean
+          is_part_time?: boolean
           name: string
           role: string
           sort?: number
+          therapist_id?: string | null
         }
         Update: {
           base_salary?: number
           created_at?: string
           id?: string
           is_active?: boolean
+          is_part_time?: boolean
           name?: string
           role?: string
           sort?: number
+          therapist_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "staff_members_therapist_id_fkey"
+            columns: ["therapist_id"]
+            isOneToOne: true
+            referencedRelation: "therapists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      staff_pay: {
+        Row: {
+          base_salary: number
+          staff_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          base_salary?: number
+          staff_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          base_salary?: number
+          staff_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_pay_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: true
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_pay_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: true
+            referencedRelation: "v_staff_month"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "staff_pay_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: true
+            referencedRelation: "v_staff_month_days"
+            referencedColumns: ["staff_id"]
+          },
+        ]
       }
       therapist_daily_commission: {
         Row: {
@@ -1553,6 +1816,7 @@ export type Database = {
           next_expiry: string | null
           nickname: string | null
           phone: string | null
+          usable_balance: number | null
         }
         Relationships: []
       }
@@ -1728,6 +1992,55 @@ export type Database = {
         }
         Relationships: []
       }
+      v_staff_month: {
+        Row: {
+          base_salary: number | null
+          commission: number | null
+          daily_rate: number | null
+          guarantee_days: number | null
+          month: string | null
+          name: string | null
+          net_salary: number | null
+          reception_days: number | null
+          role: string | null
+          salary_deduction: number | null
+          staff_id: string | null
+          therapist_days: number | null
+          therapist_id: string | null
+          total_income: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_members_therapist_id_fkey"
+            columns: ["therapist_id"]
+            isOneToOne: true
+            referencedRelation: "therapists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_staff_month_days: {
+        Row: {
+          commission: number | null
+          guarantee_days: number | null
+          month: string | null
+          name: string | null
+          reception_days: number | null
+          role: string | null
+          staff_id: string | null
+          therapist_days: number | null
+          therapist_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_members_therapist_id_fkey"
+            columns: ["therapist_id"]
+            isOneToOne: true
+            referencedRelation: "therapists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       v_staffing_daily: {
         Row: {
           bills: number | null
@@ -1782,6 +2095,56 @@ export type Database = {
           },
         ]
       }
+      v_topup_balances: {
+        Row: {
+          adjusted_total: number | null
+          bonus_added: number | null
+          cash_received: number | null
+          credit_added: number | null
+          customer_id: string | null
+          expiry_date: string | null
+          is_active: boolean | null
+          notes: string | null
+          payment_method: string | null
+          recognize_ratio: number | null
+          remaining: number | null
+          status: string | null
+          tier: string | null
+          topup_date: string | null
+          topup_id: string | null
+          used_total: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "member_balances"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "member_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "v_customer_issues"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "member_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "v_customer_ltv"
+            referencedColumns: ["customer_id"]
+          },
+        ]
+      }
     }
     Functions: {
       app_role: { Args: never; Returns: string }
@@ -1798,24 +2161,28 @@ export type Database = {
         }[]
       }
       layout_bootstrap: { Args: { p_today: string }; Returns: Json }
-      member_money_rollup: { Args: { p_from: string; p_to: string }; Returns: Json }
+      member_money_rollup: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
+      }
       next_receipt_no: { Args: { p_date?: string }; Returns: string }
       promo_key: { Args: { txt: string }; Returns: string }
+      staff_salary_expected: { Args: { p_month: string }; Returns: number }
       trigger_cron_route: {
         Args: { url_secret_name: string }
         Returns: undefined
       }
       update_bill_payment_amount: {
         Args: {
-          p_payment_id: string
           p_amount: number
+          p_edited_by: string
+          p_payment_id: string
           p_reason: string
-          p_edited_by: string | null
         }
         Returns: number
       }
       update_bill_payment_method: {
-        Args: { p_payment_id: string; p_method: string; p_edited_by: string | null }
+        Args: { p_edited_by: string; p_method: string; p_payment_id: string }
         Returns: undefined
       }
     }
@@ -1836,12 +2203,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1865,11 +2232,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1890,11 +2257,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1915,11 +2282,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1932,11 +2299,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
