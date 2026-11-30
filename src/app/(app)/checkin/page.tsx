@@ -2,6 +2,7 @@ import Link from "next/link"
 
 import { createClient } from "@/lib/supabase/server"
 import { formatThaiDate, todayInShopTz } from "@/lib/datetime"
+import { staffRoleOptions } from "@/lib/staff-roles"
 import { CheckinList } from "./checkin-list"
 
 export const metadata = { title: "เข้างาน · สุขกายา POS" }
@@ -39,7 +40,7 @@ export default async function CheckinPage({
         .order("name"),
       supabase
         .from("staff_members")
-        .select("id, name, role, therapist_id")
+        .select("id, name, role, therapist_id, is_part_time")
         .eq("is_active", true)
         .order("sort")
         .order("name"),
@@ -127,6 +128,7 @@ export default async function CheckinPage({
         workDate={workDate}
         therapists={therapists ?? []}
         staff={staff ?? []}
+        roles={staffRoleOptions((staff ?? []).map((s) => s.role))}
         attendance={attendance ?? []}
         /* คู่ตัวตนของคนที่เป็นได้ทั้งพนักงานและหมอ — ใช้ล็อกอีกฝั่งให้เหลือวันละหนึ่งบทบาท */
         links={(staff ?? [])

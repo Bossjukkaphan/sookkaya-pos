@@ -6,6 +6,7 @@ import { toast } from "sonner"
 
 import { addStaffMember, checkOut, toggleCheckin } from "./checkin-actions"
 import { cancelOvertime, fileOvertime } from "./overtime-actions"
+import { splitByCallIn } from "@/lib/staff-roster"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -13,7 +14,7 @@ import { lockedReason, type IdentityLink } from "@/lib/staff-month"
 import { canFileOvertime, otStatusLabel } from "@/lib/overtime"
 import { formatBaht } from "@/lib/constants"
 
-type Person = { id: string; name: string; role?: string }
+type Person = { id: string; name: string; role?: string; is_part_time?: boolean }
 /** ใบ OT ของวันนั้น — amount คิดมาจาก view v_overtime แล้ว ห้ามคูณซ้ำที่นี่ */
 type OvertimeDay = { id: string; staffId: string; status: string; amount: number }
 type AttendanceRow = {
@@ -37,6 +38,7 @@ export function CheckinList({
   staff,
   attendance,
   monthCount,
+  roles,
   planOf = {},
   links = [],
   today,
@@ -49,6 +51,8 @@ export function CheckinList({
   monthCount: Record<string, number>
   /** คู่ตัวตนของคนที่เป็นได้ทั้งพนักงานและหมอ (ว่าง = ไม่มีใครเป็นสองบทบาท) */
   links?: IdentityLink[]
+  /** ตัวเลือกตำแหน่ง — มาจากข้อมูลจริงบวกตำแหน่งพื้นฐาน (ดู staffRoleOptions) */
+  roles: string[]
   /** แผนวันหยุดของวันนี้จากหน้า /shifts — "off" | "leave" ต่อคน */
   planOf?: Record<string, string>
   /** วันนี้ตามเวลาไทย — ใช้ตัดสินว่าแจ้ง OT ของวันที่เปิดอยู่ได้ไหม */
@@ -161,7 +165,7 @@ export function CheckinList({
             className={`h-4 w-4 shrink-0 rounded-full border-4 ${
               row
                 ? "border-emerald-500"
-                : plan || locked
+                : plan || locked || person.is_part_time
                   ? "border-slate-300"
                   : "border-red-300"
             }`}
@@ -182,7 +186,9 @@ export function CheckinList({
                     ? plan === "leave"
                       ? "🏖️ ลา (ตามแผน)"
                       : "😴 หยุดตามแผน"
-                    : "ยังไม่เช็คอิน"}
+                    : person.is_part_time
+                      ? "เรียกเมื่อต้องการ"
+                      : "ยังไม่เช็คอิน"}
               {days > 0 && ` · เดือนนี้มา ${days} วัน`}
             </p>
             {ot && (
@@ -246,7 +252,10 @@ export function CheckinList({
   }
 
   const therapistIn = therapists.filter((t) => byTherapist.has(t.id)).length
-  const staffIn = staff.filter((s) => byStaff.has(s.id)).length
+  // พาร์ทไทม์ไม่เข้าตัวหาร — ไม่งั้นตัวเลข "มา x/N" จะดูเหมือนขาดคนทุกวัน
+  const { regular: regularStaff, onCall: onCallStaff } = splitByCallIn(staff)
+  const staffIn = regularStaff.filter((s) => byStaff.has(s.id)).length
+  const onCallIn = onCallStaff.filter((s) => byStaff.has(s.id)).length
 
   return (
     <div className="space-y-4">
@@ -267,7 +276,7 @@ export function CheckinList({
       <Card>
         <CardHeader className="pb-1">
           <CardTitle className="text-base">
-            🧑‍💼 พนักงาน ({staffIn}/{staff.length} มา)
+            🧑‍💼 พนักงาน ({staffIn}/{regularStaff.length} มา)
           </CardTitle>
           <p className="text-xs text-slate-500">
             ปุ่ม &quot;+ แจ้ง OT&quot; ขึ้นหลังติ๊กเข้างานแล้ว · แจ้งได้ตั้งแต่ 1 ธ.ค. 2569
@@ -280,7 +289,17 @@ export function CheckinList({
               ยังไม่มีพนักงานในระบบ — เพิ่มด้านล่างได้เลย
             </p>
           )}
-          <ul className="divide-y">{staff.map((s) => renderRow(s, "staff"))}</ul>
+          <ul className="divide-y">{regularStaff.map((s) => renderRow(s, "staff"))}</ul>
+
+          {onCallStaff.length > 0 && (
+            <>
+              <p className="border-t bg-amber-50/60 px-4 py-1.5 text-xs text-amber-800 sm:px-6">
+                🕘 พาร์ทไทม์ — เรียกเป็นครั้งคราว ({onCallIn} มาวันนี้) ·
+                ไม่ถูกนับว่าขาดงานในวันที่ไม่ได้เรียก
+              </p>
+              <ul className="divide-y">{onCallStaff.map((s) => renderRow(s, "staff"))}</ul>
+            </>
+          )}
           <form onSubmit={submitStaff} className="flex flex-wrap items-center gap-2 border-t px-4 pt-3 sm:px-6">
             <Input
               value={newName}
@@ -293,7 +312,7 @@ export function CheckinList({
               onChange={(e) => setNewRole(e.target.value)}
               className="h-10 rounded-md border border-input bg-transparent px-2 text-sm outline-none"
             >
-              {["ผู้จัดการ", "ผู้ช่วยผู้จัดการ", "พ่อบ้าน", "แม่บ้าน", "อื่นๆ"].map((r) => (
+              {roles.map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
@@ -304,7 +323,8 @@ export function CheckinList({
             </Button>
           </form>
           <p className="px-4 pt-2 text-xs text-slate-400 sm:px-6">
-            พนักงานลาออก: แจ้งผมให้ปิดชื่อออกได้ (ประวัติเข้างานยังเก็บไว้)
+            เปลี่ยนตำแหน่ง ตั้งตำแหน่งใหม่ หรือบันทึกว่าลาออก: ตั้งค่า → แท็บพนักงาน
+            (ประวัติเข้างานยังเก็บไว้ครบ)
           </p>
         </CardContent>
       </Card>

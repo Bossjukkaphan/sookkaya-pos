@@ -2,14 +2,17 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 
 import { createClient } from "@/lib/supabase/server"
-import { formatThaiDate } from "@/lib/datetime"
+import { formatThaiDate, todayInShopTz } from "@/lib/datetime"
 import { formatBaht } from "@/lib/constants"
 import { isCreditFrozen } from "@/lib/member-credit"
+import { creditExpiryLines } from "@/lib/topup-credit"
+import { EXPIRY_WINDOW_DAYS } from "@/lib/credit-expiry"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { CustomerForm } from "../customer-form"
 import { PointsAdjust } from "../points-adjust"
 import { MergeCustomers } from "../merge-customers"
+import { TopupManager, type TopupView } from "../topup-manager"
 
 export default async function CustomerDetailPage({
   params,
@@ -64,9 +67,84 @@ export default async function CustomerDetailPage({
       .limit(10),
   ])
 
+  // แพ็กเกจเครดิตรายใบ (ระบบแยกก้อนตามใบเติม) + การใช้ + ประวัติการแก้ไข
+  const { data: topupRows } = await supabase
+    .from("v_topup_balances")
+    .select("topup_id, tier, topup_date, expiry_date, credit_added, remaining, is_active, status")
+    .eq("customer_id", id)
+    .order("topup_date", { ascending: false })
+  const topupIds = (topupRows ?? []).map((t) => String(t.topup_id))
+  const [{ data: allocRows }, { data: editRows }] = topupIds.length
+    ? await Promise.all([
+        supabase
+          .from("sale_credit_allocations")
+          .select("topup_id, sale_id, amount")
+          .in("topup_id", topupIds),
+        supabase
+          .from("member_topup_edits")
+          .select("topup_id, field, old_value, new_value, edited_by, created_at")
+          .in("topup_id", topupIds)
+          .order("created_at", { ascending: false }),
+      ])
+    : [{ data: [] }, { data: [] }]
+  const usageSaleIds = [...new Set((allocRows ?? []).map((a) => a.sale_id))]
+  const { data: usageSales } = usageSaleIds.length
+    ? await supabase
+        .from("sales")
+        .select("id, sale_date, sale_time, receipt_no, service_name, net_amount")
+        .in("id", usageSaleIds)
+    : { data: [] }
+  const saleById = new Map((usageSales ?? []).map((x) => [x.id, x]))
+  const topupViews: TopupView[] = (topupRows ?? []).map((t) => ({
+    topupId: String(t.topup_id),
+    tier: String(t.tier ?? ""),
+    topupDate: String(t.topup_date ?? ""),
+    expiryDate: String(t.expiry_date ?? ""),
+    creditAdded: Number(t.credit_added ?? 0),
+    remaining: Number(t.remaining ?? 0),
+    isActive: Boolean(t.is_active),
+    status: String(t.status ?? "active"),
+    usage: (allocRows ?? [])
+      .filter((a) => a.topup_id === t.topup_id)
+      .map((a) => {
+        const sale = saleById.get(a.sale_id)
+        return {
+          saleDate: String(sale?.sale_date ?? ""),
+          saleTime: sale?.sale_time ?? null,
+          receiptNo: sale?.receipt_no ?? null,
+          serviceName: sale?.service_name ?? null,
+          billNet: Number(sale?.net_amount ?? 0),
+          amount: Number(a.amount),
+        }
+      })
+      .sort((a, b) => b.saleDate.localeCompare(a.saleDate)),
+    edits: (editRows ?? [])
+      .filter((e) => e.topup_id === t.topup_id)
+      .map((e) => ({
+        field: String(e.field),
+        oldValue: e.old_value,
+        newValue: e.new_value,
+        editedBy: e.edited_by,
+        createdAt: String(e.created_at),
+      })),
+  }))
+
   if (!customer) notFound()
 
   const credit = balance?.credit_balance ?? 0
+  const expiryLines = creditExpiryLines(
+    topupViews.map((t) => ({
+      topupId: t.topupId,
+      tier: t.tier,
+      topupDate: t.topupDate,
+      expiryDate: t.expiryDate,
+      remaining: t.remaining,
+      recognizeRatio: 1,
+      isActive: t.isActive,
+    })),
+    todayInShopTz(),
+    EXPIRY_WINDOW_DAYS
+  )
   const bonusGranted = balance?.bonus_granted ?? 0
   // ลูกค้าทั่วไปที่ยังมีเครดิตเหลือ = เงินจ่ายล่วงหน้าที่ใช้บริการไม่ครบ ไม่ใช่แพ็กเกจสมาชิก
   // ต้องบอกให้ชัดตรงนี้ ไม่งั้นพนักงานเห็นการ์ดเครดิตแล้วนึกว่าเป็นสมาชิก
@@ -153,14 +231,25 @@ export default async function CustomerDetailPage({
                 (เคยได้โบนัสรวม {formatBaht(bonusGranted)} ฿ — รวมอยู่ในเครดิตแล้ว)
               </p>
             )}
-            {balance?.next_expiry && (
-              <p className="text-xs text-amber-700">
-                หมดอายุ {formatThaiDate(balance.next_expiry)}
-              </p>
+            {/* ยอดแยกตามวันหมดอายุ ใกล้หมดก่อน — เดิมโชว์วันไกลสุดบรรทัดเดียว พนักงานอ่านเป็นว่า
+                ทั้งก้อนอยู่ถึงวันนั้น (ใต้กติกาแยกใบไม่จริง) · ดู creditExpiryLines */}
+            {expiryLines.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-xs">
+                {expiryLines.map((l) => (
+                  <li
+                    key={l.expiryDate}
+                    className={l.soon ? "font-semibold text-red-600" : "text-amber-700"}
+                  >
+                    {l.soon && "⚠️ "}
+                    {formatBaht(l.amount)} ฿ หมดอายุ {formatThaiDate(l.expiryDate)}
+                  </li>
+                ))}
+              </ul>
             )}
             {isCreditFrozen(credit, Boolean(balance?.credit_expired)) && (
               <p className="text-sm font-medium text-amber-700">
-                หมดอายุแล้ว — เติมเพิ่มเพื่อปลดล็อก {formatBaht(credit)} ฿
+                ไม่มีใบที่ใช้ได้ — ยอด {formatBaht(credit)} ฿ อยู่ในใบหมดอายุ/ปิดใช้งาน
+                (ยืดอายุใบได้จากตารางแพ็กเกจด้านล่าง)
               </p>
             )}
           </CardContent>
@@ -175,6 +264,9 @@ export default async function CustomerDetailPage({
           </CardContent>
         </Card>
       </div>
+
+      {/* แพ็กเกจเครดิตรายใบ — ตาราง/แก้ไข/การใช้/ประวัติ ตามระบบแยกก้อน (2026-11-03) */}
+      <TopupManager topups={topupViews} />
 
       {/* แต้มสะสม */}
       <Card className="border-violet-200">
