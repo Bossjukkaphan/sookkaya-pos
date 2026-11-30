@@ -8,6 +8,7 @@ import { addStaffMember, checkOut, toggleCheckin } from "./checkin-actions"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { lockedReason, type IdentityLink } from "@/lib/staff-month"
 
 type Person = { id: string; name: string; role?: string }
 type AttendanceRow = {
@@ -32,12 +33,15 @@ export function CheckinList({
   attendance,
   monthCount,
   planOf = {},
+  links = [],
 }: {
   workDate: string
   therapists: Person[]
   staff: Person[]
   attendance: AttendanceRow[]
   monthCount: Record<string, number>
+  /** คู่ตัวตนของคนที่เป็นได้ทั้งพนักงานและหมอ (ว่าง = ไม่มีใครเป็นสองบทบาท) */
+  links?: IdentityLink[]
   /** แผนวันหยุดของวันนี้จากหน้า /shifts — "off" | "leave" ต่อคน */
   planOf?: Record<string, string>
 }) {
@@ -49,6 +53,8 @@ export function CheckinList({
 
   const byTherapist = new Map(attendance.filter((a) => a.therapist_id).map((a) => [a.therapist_id!, a]))
   const byStaff = new Map(attendance.filter((a) => a.staff_id).map((a) => [a.staff_id!, a]))
+  const checkedInTherapistIds = [...byTherapist.keys()]
+  const checkedInStaffIds = [...byStaff.keys()]
 
   function toggle(person: Person, kind: "therapist" | "staff", current: AttendanceRow | undefined) {
     setBusyId(person.id)
@@ -91,6 +97,14 @@ export function CheckinList({
   function renderRow(person: Person, kind: "therapist" | "staff") {
     const row = kind === "therapist" ? byTherapist.get(person.id) : byStaff.get(person.id)
     const days = monthCount[person.id] ?? 0
+    // ลงได้วันละหนึ่งบทบาท — ตัวกันจริงคือ trigger ในฐานข้อมูล ตรงนี้คือบอกผู้ใช้ก่อนกด
+    const locked = lockedReason({
+      kind,
+      personId: person.id,
+      links,
+      checkedInTherapistIds,
+      checkedInStaffIds,
+    })
     // วางแผนหยุดไว้ (หน้า /shifts) — ไม่ต้องติ๊ก แต่ถ้ามาจริงก็ยังเช็คอินทับได้
     const plan = planOf[person.id]
     return (
@@ -101,7 +115,7 @@ export function CheckinList({
             className={`h-4 w-4 shrink-0 rounded-full border-4 ${
               row
                 ? "border-emerald-500"
-                : plan
+                : plan || locked
                   ? "border-slate-300"
                   : "border-red-300"
             }`}
@@ -116,11 +130,13 @@ export function CheckinList({
             <p className="text-xs text-slate-500">
               {row
                 ? `เข้า ${timeOf(row.checked_in_at)}${row.checked_out_at ? ` · ออก ${timeOf(row.checked_out_at)}` : ""}`
-                : plan
-                  ? plan === "leave"
-                    ? "🏖️ ลา (ตามแผน)"
-                    : "😴 หยุดตามแผน"
-                  : "ยังไม่เช็คอิน"}
+                : locked
+                  ? `🔒 ${locked}`
+                  : plan
+                    ? plan === "leave"
+                      ? "🏖️ ลา (ตามแผน)"
+                      : "😴 หยุดตามแผน"
+                    : "ยังไม่เช็คอิน"}
               {days > 0 && ` · เดือนนี้มา ${days} วัน`}
             </p>
           </div>
@@ -140,7 +156,7 @@ export function CheckinList({
             size="sm"
             variant={row ? "outline" : "default"}
             className={row ? "text-red-600" : "bg-emerald-600 hover:bg-emerald-700"}
-            disabled={busyId === person.id}
+            disabled={busyId === person.id || Boolean(locked)}
             onClick={() => toggle(person, kind, row)}
           >
             {row ? "ยกเลิก" : "เช็คอิน"}

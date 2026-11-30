@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { buildRoleCalendar, monthKeyOf, shiftMonthKey } from "./staff-month"
+import { buildRoleCalendar, lockedReason, monthKeyOf, shiftMonthKey } from "./staff-month"
 
 describe("monthKeyOf", () => {
   it("คืนวันที่ 1 ของเดือนนั้น", () => {
@@ -31,5 +31,57 @@ describe("buildRoleCalendar", () => {
   })
   it("เดือนกุมภาพันธ์ปีอธิกสุรทินได้ 29 วัน", () => {
     expect(buildRoleCalendar("2028-02-01", [], [])).toHaveLength(29)
+  })
+})
+
+describe("lockedReason", () => {
+  const links = [{ staffId: "s-boom", therapistId: "t-boom" }]
+
+  it("ล็อกฝั่งพนักงานเมื่อลงเป็นหมอไปแล้ว", () => {
+    expect(
+      lockedReason({
+        kind: "staff",
+        personId: "s-boom",
+        links,
+        checkedInTherapistIds: ["t-boom"],
+        checkedInStaffIds: [],
+      })
+    ).toBe("วันนี้ลงเป็นหมอแล้ว")
+  })
+
+  it("ล็อกฝั่งหมอเมื่อลงเป็นพนักงานต้อนรับไปแล้ว", () => {
+    expect(
+      lockedReason({
+        kind: "therapist",
+        personId: "t-boom",
+        links,
+        checkedInTherapistIds: [],
+        checkedInStaffIds: ["s-boom"],
+      })
+    ).toBe("วันนี้ลงเป็นพนักงานต้อนรับแล้ว")
+  })
+
+  it("ไม่ล็อกฝั่งที่ตัวเองเช็คอินอยู่ เพื่อให้กดยกเลิกได้", () => {
+    expect(
+      lockedReason({
+        kind: "therapist",
+        personId: "t-boom",
+        links,
+        checkedInTherapistIds: ["t-boom"],
+        checkedInStaffIds: [],
+      })
+    ).toBeNull()
+  })
+
+  it("ไม่ล็อกคนที่ไม่ได้ผูกตัวตน", () => {
+    expect(
+      lockedReason({
+        kind: "staff",
+        personId: "s-kie",
+        links,
+        checkedInTherapistIds: ["t-run"],
+        checkedInStaffIds: [],
+      })
+    ).toBeNull()
   })
 })

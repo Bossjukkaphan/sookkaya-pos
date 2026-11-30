@@ -49,3 +49,39 @@ export function buildRoleCalendar(
     return { date, role }
   })
 }
+
+/** คู่ตัวตนของคนที่เป็นได้ทั้งพนักงานและหมอ */
+export type IdentityLink = { staffId: string; therapistId: string }
+
+/**
+ * เหตุผลที่ฝั่งนี้ถูกล็อกบนหน้าเช็คอิน (null = กดได้ตามปกติ)
+ *
+ * เป็นแค่ชั้นบนหน้าจอให้ผู้ใช้เห็นก่อนกด — ตัวกันจริงคือ trigger
+ * attendance_one_role ในฐานข้อมูล (migration 20261130110000) ซึ่งทำงานกับทุกทาง
+ * ที่เขียนลงตาราง ไม่ใช่แค่หน้านี้
+ *
+ * ไม่ล็อกฝั่งที่ตัวเขาเองเช็คอินอยู่ ไม่งั้นจะกด "ยกเลิก" ไม่ได้
+ */
+export function lockedReason({
+  kind,
+  personId,
+  links,
+  checkedInTherapistIds,
+  checkedInStaffIds,
+}: {
+  kind: "therapist" | "staff"
+  personId: string
+  links: IdentityLink[]
+  checkedInTherapistIds: string[]
+  checkedInStaffIds: string[]
+}): string | null {
+  const link = links.find((l) => (kind === "staff" ? l.staffId : l.therapistId) === personId)
+  if (!link) return null
+
+  if (kind === "staff") {
+    if (checkedInStaffIds.includes(link.staffId)) return null
+    return checkedInTherapistIds.includes(link.therapistId) ? "วันนี้ลงเป็นหมอแล้ว" : null
+  }
+  if (checkedInTherapistIds.includes(link.therapistId)) return null
+  return checkedInStaffIds.includes(link.staffId) ? "วันนี้ลงเป็นพนักงานต้อนรับแล้ว" : null
+}

@@ -38,7 +38,7 @@ export default async function CheckinPage({
         .order("name"),
       supabase
         .from("staff_members")
-        .select("id, name, role")
+        .select("id, name, role, therapist_id")
         .eq("is_active", true)
         .order("sort")
         .order("name"),
@@ -122,6 +122,10 @@ export default async function CheckinPage({
         therapists={therapists ?? []}
         staff={staff ?? []}
         attendance={attendance ?? []}
+        /* คู่ตัวตนของคนที่เป็นได้ทั้งพนักงานและหมอ — ใช้ล็อกอีกฝั่งให้เหลือวันละหนึ่งบทบาท */
+        links={(staff ?? [])
+          .filter((s) => s.therapist_id)
+          .map((s) => ({ staffId: s.id, therapistId: s.therapist_id! }))}
         monthCount={Object.fromEntries(monthCount)}
         planOf={Object.fromEntries(
           (dayPlans ?? []).map((p) => [(p.therapist_id ?? p.staff_id)!, p.plan])
