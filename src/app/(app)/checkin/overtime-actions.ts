@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
 import { todayInShopTz } from "@/lib/datetime"
-import { canFileOvertime } from "@/lib/overtime"
+import { canFileOvertime, fileOvertimeError } from "@/lib/overtime"
 import { overtimePushPayload } from "@/lib/push-message"
 import { sendPushToAdmins } from "@/lib/web-push-send"
 
@@ -69,7 +69,8 @@ export async function fileOvertime(workDate: string, staffId: string): Promise<R
     })
     .select("id")
     .maybeSingle()
-  if (error) return { ok: false, error: error.message }
+  // ชน constraint ให้ข้อความอังกฤษดิบ ต้องแปลก่อนส่งขึ้นหน้าจอ
+  if (error) return { ok: false, error: fileOvertimeError(error.code, error.message) }
   // insert ผ่านแต่ไม่ได้แถวคืน = RLS ปิดเงียบ ต้องไม่บอกว่าสำเร็จ
   if (!created) return { ok: false, error: "แจ้ง OT ไม่สำเร็จ — สิทธิ์ไม่พอ" }
 
@@ -87,6 +88,7 @@ export async function fileOvertime(workDate: string, staffId: string): Promise<R
       staffName: row?.staff_name ?? "",
       workDate,
       amount: Number(row?.amount ?? 0),
+      requestId: created.id,
     })
   )
 
@@ -95,8 +97,11 @@ export async function fileOvertime(workDate: string, staffId: string): Promise<R
 }
 
 /**
- * ยกเลิกใบที่กรอกผิด — ใบที่เจ้าของร้านตัดสินแล้ว RLS กันไว้เอง
- * (manager ลบได้เฉพาะ status = 'pending' ดู policy overtime_delete)
+ * ยกเลิกใบที่กรอกผิด — ได้เฉพาะใบที่ยังไม่ถูกตัดสิน
+ *
+ * RLS ยอมให้ admin ลบได้ทุกใบ (รวมใบที่อนุมัติแล้ว) ซึ่งจะเป็นการดึงเงินออกจาก
+ * เดือนที่อาจรายงานไปแล้วโดยไม่เหลือร่องรอย — ต่างจากการ "ไม่อนุมัติ" ที่แถวยังอยู่
+ * ด่าน status ตรงนี้จึงไม่ใช่ของซ้ำซ้อน มันคือสิ่งที่ RLS ไม่ได้กัน
  */
 export async function cancelOvertime(id: string): Promise<Result> {
   if (!id) return { ok: false, error: "ไม่รู้ว่าใบไหน" }
@@ -106,10 +111,24 @@ export async function cancelOvertime(id: string): Promise<Result> {
   }
 
   const supabase = await createClient()
+  const { data: row } = await supabase
+    .from("overtime_requests")
+    .select("id, status")
+    .eq("id", id)
+    .maybeSingle()
+  if (!row) return { ok: false, error: "ไม่พบใบนี้" }
+  if (row.status !== "pending") {
+    return {
+      ok: false,
+      error: "ใบนี้ถูกตัดสินไปแล้ว ยกเลิกไม่ได้ — ถ้าต้องแก้ ให้เปลี่ยนคำตัดสินในหน้าอนุมัติ OT",
+    }
+  }
+
   const { data: deleted, error } = await supabase
     .from("overtime_requests")
     .delete()
     .eq("id", id)
+    .eq("status", "pending")
     .select("id")
   if (error) return { ok: false, error: error.message }
   if (!deleted || deleted.length === 0) {

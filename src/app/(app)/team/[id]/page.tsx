@@ -153,7 +153,9 @@ export default async function StaffMonthPage({
         </Card>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div
+            className={`grid grid-cols-2 gap-3 ${isAdmin ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}
+          >
             <StatCard label="วันหมอ" value={`${therapistDays} วัน`} tone="good" />
             <StatCard label="วันรีเซป" value={`${receptionDays} วัน`} />
             <StatCard

@@ -10,16 +10,22 @@ import { canEditExpenseOn } from "@/lib/accounting-window"
 type Result = { ok: true } | { ok: false; error: string }
 
 /**
- * เจ้าของร้านตัดสินใบ OT — อนุมัติหรือไม่อนุมัติ
+ * เจ้าของร้านตัดสินใบ OT — อนุมัติหรือไม่อนุมัติ และ "เปลี่ยนคำตัดสิน" ได้
+ *
+ * ที่ต้องเปลี่ยนคำตัดสินได้: ปุ่มอนุมัติกับไม่อนุมัติอยู่ติดกันบนมือถือ กดพลาดหนึ่งที
+ * แล้วถ้าใบกลายเป็น rejected ตายตัว จะไม่มีทางแก้ในแอปเลย — พนักงานแจ้งใหม่ก็ไม่ได้
+ * (ชน unique คนละวันละใบ) ผู้จัดการลบก็ไม่ได้ (RLS ให้ลบได้แค่ใบ pending)
+ * 100 ฿ ของวันนั้นจะหายไปจนกว่าจะมีคนเปิด SQL editor
  *
  * ด่านสิทธิ์มีสองชั้น: ตรงนี้ (ข้อความอ่านรู้เรื่อง) และ RLS policy overtime_update_admin
  * (ตัวกันจริงที่ทำงานกับทุกทางที่เขียนลงตาราง)
  *
- * `.eq("status", "pending")` คือตัวกันการกดพร้อมกันสองเครื่อง — คนที่สองจะอัปเดต 0 แถว
+ * `.neq("status", target)` คือตัวกันการกดพร้อมกันสองเครื่อง — คนที่สองจะอัปเดต 0 แถว
  * แล้วได้ข้อความว่าใบนี้ถูกตัดสินไปแล้ว ไม่ใช่เขียนทับคำตัดสินของคนแรกเงียบ ๆ
  *
- * การ "อนุมัติ" เท่านั้นที่ติดหน้าต่างปิดงบ เพราะมันเพิ่มเงินเข้าเดือนนั้นจริง
- * การ "ไม่อนุมัติ" ปล่อยทำได้ตลอด — ใบ pending ไม่เคยถูกนับเป็นเงินอยู่แล้ว
+ * หน้าต่างปิดงบใช้เมื่อ "เงินขยับ" — ทั้งการอนุมัติ (เพิ่มเงินเข้าเดือนนั้น)
+ * และการถอนคำอนุมัติ (ดึงเงินออกจากเดือนที่อาจรายงานไปแล้ว)
+ * ส่วนการไม่อนุมัติใบ pending ปล่อยทำได้ตลอด — ใบ pending ไม่เคยถูกนับเป็นเงิน
  */
 export async function decideOvertime(id: string, approve: boolean): Promise<Result> {
   if (!id) return { ok: false, error: "ไม่รู้ว่าใบไหน" }
@@ -36,24 +42,27 @@ export async function decideOvertime(id: string, approve: boolean): Promise<Resu
     .eq("id", id)
     .maybeSingle()
   if (!row) return { ok: false, error: "ไม่พบใบนี้" }
-  if (row.status !== "pending") return { ok: false, error: "ใบนี้ถูกตัดสินไปแล้ว" }
 
-  if (approve && !canEditExpenseOn(row.work_date, todayInShopTz())) {
+  const target = approve ? "approved" : "rejected"
+  if (row.status === target) return { ok: false, error: "ใบนี้ถูกตัดสินไปแล้ว" }
+
+  const moneyMoves = target === "approved" || row.status === "approved"
+  if (moneyMoves && !canEditExpenseOn(row.work_date, todayInShopTz())) {
     return {
       ok: false,
-      error: "อนุมัติไม่ได้ — เดือนของวันนั้นปิดงบไปแล้ว ยอดเดือนที่ส่งออกไปต้องไม่ขยับ",
+      error: "แก้ไม่ได้ — เดือนของวันนั้นปิดงบไปแล้ว ยอดเดือนที่ส่งออกไปต้องไม่ขยับ",
     }
   }
 
   const { data: updated, error } = await supabase
     .from("overtime_requests")
     .update({
-      status: approve ? "approved" : "rejected",
+      status: target,
       decided_by: me.full_name ?? me.email ?? null,
       decided_at: new Date().toISOString(),
     })
     .eq("id", id)
-    .eq("status", "pending")
+    .neq("status", target)
     .select("id")
   if (error) return { ok: false, error: error.message }
   if (!updated || updated.length === 0) {

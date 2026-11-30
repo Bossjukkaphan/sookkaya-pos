@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { canFileOvertime, otMonthSummary, otStatusLabel, type OtRow } from "./overtime"
+import {
+  canFileOvertime,
+  fileOvertimeError,
+  otMonthSummary,
+  otStatusLabel,
+  type OtRow,
+} from "./overtime"
 
 describe("otStatusLabel", () => {
   it("ครบสามสถานะ", () => {
@@ -109,5 +115,27 @@ describe("otMonthSummary", () => {
       { ...row("a", "กี้", "2026-12-07", 0), amount: "100" as unknown as number },
     ]
     expect(otMonthSummary(rows)).toEqual([{ staffId: "a", name: "กี้", days: 2, total: 200 }])
+  })
+})
+
+describe("fileOvertimeError", () => {
+  // ตารางชน unique = คนละเครื่องกดพร้อมกัน · ข้อความดิบของ Postgres เป็นอังกฤษ
+  // และหน้าจอโชว์ error.message ตรง ๆ จึงต้องแปลก่อน
+  it("ชน unique = มีใบแล้ว", () => {
+    expect(
+      fileOvertimeError("23505", 'duplicate key value violates unique constraint "x"')
+    ).toBe("วันนี้แจ้ง OT ไว้แล้ว")
+  })
+
+  it("ชน check = วันนั้นอยู่นอกช่วงที่ระบบรับ", () => {
+    expect(fileOvertimeError("23514", "violates check constraint")).toContain("1 ธ.ค. 2569")
+  })
+
+  // ข้อความจาก trigger เป็นภาษาไทยอ่านรู้เรื่องอยู่แล้ว ต้องส่งต่อตรง ๆ
+  it("ข้อความอื่นส่งต่อตามเดิม", () => {
+    expect(fileOvertimeError(undefined, "ยังไม่ได้ลงเข้างานเป็นพนักงานวันนั้น แจ้ง OT ไม่ได้")).toBe(
+      "ยังไม่ได้ลงเข้างานเป็นพนักงานวันนั้น แจ้ง OT ไม่ได้"
+    )
+    expect(fileOvertimeError("", "")).toBe("แจ้ง OT ไม่สำเร็จ")
   })
 })

@@ -129,17 +129,24 @@ describe("overtimePushPayload", () => {
       staffName: "กี้ รีเซฟชั่น",
       workDate: "2026-12-06",
       amount: 100,
+      requestId: "abc-123",
     })
     expect(p.title).toContain("OT")
     expect(p.body).toContain("กี้ รีเซฟชั่น")
     expect(p.body).toContain("100")
     expect(p.url).toBe("/overtime")
-    // เรื่องเดียวกันไม่กองเป็นตับบนหน้าจอล็อก
-    expect(p.tag).toBe("ot-pending")
+    // ต่อใบ ไม่ใช่ tag เดียวทั้งระบบ — ไม่งั้นใบที่สองของวันจะทับใบแรกบนหน้าจอล็อก
+    // แล้วเจ้าของร้านจะไม่เคยเห็นคำขอของคนแรกเลย
+    expect(p.tag).toBe("ot-abc-123")
   })
 
   it("ไม่มีชื่อ = ไม่โชว์ช่องว่าง", () => {
-    const p = overtimePushPayload({ staffName: "  ", workDate: "2026-12-06", amount: 100 })
+    const p = overtimePushPayload({
+      staffName: "  ",
+      workDate: "2026-12-06",
+      amount: 100,
+      requestId: "abc-123",
+    })
     expect(p.body).toContain("พนักงาน")
   })
 })

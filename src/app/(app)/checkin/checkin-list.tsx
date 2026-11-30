@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { lockedReason, type IdentityLink } from "@/lib/staff-month"
 import { canFileOvertime, otStatusLabel } from "@/lib/overtime"
+import { formatBaht } from "@/lib/constants"
 
 type Person = { id: string; name: string; role?: string }
 /** ใบ OT ของวันนั้น — amount คิดมาจาก view v_overtime แล้ว ห้ามคูณซ้ำที่นี่ */
@@ -187,7 +188,7 @@ export function CheckinList({
             {ot && (
               <p className="text-xs">
                 {ot.status === "approved" ? (
-                  <span className="text-emerald-700">✅ OT {ot.amount} ฿</span>
+                  <span className="text-emerald-700">✅ OT {formatBaht(ot.amount)} ฿</span>
                 ) : ot.status === "rejected" ? (
                   <span className="text-slate-500">✖ OT ไม่อนุมัติ</span>
                 ) : (

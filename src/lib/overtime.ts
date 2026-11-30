@@ -94,3 +94,17 @@ export function otMonthSummary(
   }
   return [...byStaff.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "th"))
 }
+
+/**
+ * แปลง error จากฐานข้อมูลเป็นข้อความที่หน้าร้านอ่านรู้เรื่อง
+ *
+ * ข้อความจาก trigger เป็นภาษาไทยอยู่แล้วจึงส่งต่อตรง ๆ แต่การชน constraint
+ * ให้ข้อความอังกฤษดิบของ Postgres ซึ่งหน้าจอเอาไปโชว์ทั้งก้อน
+ * (เกิดจริงได้เมื่อสองเครื่องกด "+ แจ้ง OT" ของคนเดียววันเดียวพร้อมกัน —
+ *  ปุ่ม busy กันได้แค่ในเครื่องตัวเอง)
+ */
+export function fileOvertimeError(code: string | undefined, message: string): string {
+  if (code === "23505") return "วันนี้แจ้ง OT ไว้แล้ว"
+  if (code === "23514") return "แจ้ง OT ของวันนั้นไม่ได้ — ระบบ OT เริ่มนับ 1 ธ.ค. 2569"
+  return message || "แจ้ง OT ไม่สำเร็จ"
+}

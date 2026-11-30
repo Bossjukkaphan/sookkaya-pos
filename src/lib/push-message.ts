@@ -79,13 +79,17 @@ export function overtimePushPayload(input: {
   staffName: string
   workDate: string
   amount: number
+  /** id ของใบ — ใช้เป็น tag ให้แต่ละใบมีการแจ้งเตือนของตัวเอง */
+  requestId: string
 }): PushPayload {
   const name = input.staffName.trim() || "พนักงาน"
   return {
     title: "🕒 มีคำขอ OT รออนุมัติ",
     body: `${name} · ${formatThaiDate(input.workDate)} · ${input.amount} ฿ — แตะเพื่อกดอนุมัติ`,
     url: "/overtime",
-    // เรื่องเดียวกันทับอันเดิมเสมอ ไม่กองเป็นตับบนหน้าจอล็อก
-    tag: "ot-pending",
+    // tag ต่อใบ ไม่ใช่ tag เดียวทั้งระบบ — สองคนแจ้ง OT ในกะเดียวกัน
+    // ใบที่สองจะทับใบแรกบนหน้าจอล็อก แล้วเจ้าของร้านไม่เคยเห็นคำขอของคนแรก
+    // (ต่างจากการเตือนคิวค้างที่จงใจทับ เพราะนั่นคือเรื่องเดียวกันเตือนซ้ำ)
+    tag: `ot-${input.requestId}`,
   }
 }

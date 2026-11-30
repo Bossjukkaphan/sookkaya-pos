@@ -96,7 +96,8 @@ export default async function OvertimePage({
             ⏳ รออนุมัติ ({pending.length} ใบ)
           </CardTitle>
           <p className="text-xs text-slate-500">
-            แสดงทุกใบที่ค้าง ไม่ว่าเดือนไหน — ใบที่ลืมตัดสินจะไม่หายไปจากหน้านี้
+            แสดงทุกใบที่ค้าง ไม่ว่าเดือนไหน — ใบที่ลืมตัดสินจะไม่หายไปจากหน้านี้ ·
+            กดพลาดแก้ได้ที่รายการรายวันด้านล่าง
           </p>
         </CardHeader>
         <CardContent className="px-0">
@@ -125,6 +126,7 @@ export default async function OvertimePage({
                   <OvertimeDecideButtons
                     id={r.id!}
                     who={r.staff_name?.trim() || "พนักงาน"}
+                    status="pending"
                   />
                 </li>
               ))}
@@ -200,9 +202,19 @@ export default async function OvertimePage({
                       {r.staff_name?.trim() || "(ไม่ทราบชื่อ)"}
                     </span>
                   </span>
-                  <span className="shrink-0 text-slate-700">
-                    {otStatusLabel(r.status ?? "")} ·{" "}
-                    {r.status === "approved" ? `${formatBaht(r.amount)} ฿` : "—"}
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="text-slate-700">
+                      {otStatusLabel(r.status ?? "")} ·{" "}
+                      {r.status === "approved" ? `${formatBaht(r.amount)} ฿` : "—"}
+                    </span>
+                    {/* กดพลาดต้องแก้ได้ในแอป — ใบที่ตัดสินแล้วยังเปลี่ยนคำตัดสินได้ */}
+                    {r.status !== "pending" && (
+                      <OvertimeDecideButtons
+                        id={r.id!}
+                        who={r.staff_name?.trim() || "พนักงาน"}
+                        status={r.status ?? ""}
+                      />
+                    )}
                   </span>
                 </li>
               ))}

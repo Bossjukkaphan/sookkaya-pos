@@ -7,8 +7,21 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { decideOvertime } from "./overtime-approve-actions"
 
-/** ปุ่มอนุมัติ/ไม่อนุมัติของใบเดียว — ข้อความ error จากฐานข้อมูลโผล่ที่ toast */
-export function OvertimeDecideButtons({ id, who }: { id: string; who: string }) {
+/**
+ * ปุ่มตัดสินใบเดียว — ข้อความ error จากฐานข้อมูลโผล่ที่ toast
+ *
+ * ใบที่ตัดสินไปแล้วยังมีปุ่มเปลี่ยนคำตัดสินให้เจ้าของร้าน เพราะปุ่มสองอันนี้
+ * อยู่ติดกันบนมือถือ กดพลาดต้องแก้ได้ในแอป ไม่ใช่ต้องไปงัด SQL
+ */
+export function OvertimeDecideButtons({
+  id,
+  who,
+  status = "pending",
+}: {
+  id: string
+  who: string
+  status?: string
+}) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [, startTransition] = useTransition()
@@ -29,23 +42,27 @@ export function OvertimeDecideButtons({ id, who }: { id: string; who: string }) 
 
   return (
     <div className="flex shrink-0 gap-1.5">
-      <Button
-        size="sm"
-        className="bg-emerald-600 hover:bg-emerald-700"
-        disabled={busy}
-        onClick={() => decide(true)}
-      >
-        อนุมัติ
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        className="text-red-600"
-        disabled={busy}
-        onClick={() => decide(false)}
-      >
-        ไม่อนุมัติ
-      </Button>
+      {status !== "approved" && (
+        <Button
+          size="sm"
+          className="bg-emerald-600 hover:bg-emerald-700"
+          disabled={busy}
+          onClick={() => decide(true)}
+        >
+          อนุมัติ
+        </Button>
+      )}
+      {status !== "rejected" && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="text-red-600"
+          disabled={busy}
+          onClick={() => decide(false)}
+        >
+          {status === "approved" ? "ถอนอนุมัติ" : "ไม่อนุมัติ"}
+        </Button>
+      )}
     </div>
   )
 }
