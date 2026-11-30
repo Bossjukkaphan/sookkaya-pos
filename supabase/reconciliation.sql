@@ -37,6 +37,24 @@ with expected(check_name, expected_value) as (values
   -- room_fee_total ใน view ต้องตรงกับผลรวมในตาราง sales ทุกวัน ถ้าไม่ตรงแปลว่า
   -- นิยาม view หลุดจากข้อมูลจริง แล้วบรรทัด "ค่าห้องสปา" ในการ์ดรายรับจะโกหก
   ('room_fee_total_mismatch', 0),
+  -- ── เฟส 1: ล็อกเงินเดือน + วันละหนึ่งบทบาท (30 พ.ย. 2569) ──
+  -- ห้าข้อนี้เป็นค่าคงที่เชิงโครงสร้าง ไม่ใช่สแนปช็อต จงใจไม่ตรึงยอดค่ามือหรือจำนวนวัน
+  -- ของพี่บูมไว้ เพราะเขายังลงเป็นหมอเพิ่มทุกสัปดาห์ (7 วันแล้วในเดือน พ.ย. และยังโตได้)
+  -- ถ้าตรึงไว้ ด่านจะ FAIL ทุกครั้งที่เขาทำงาน ซึ่งเป็นกับดักเดิมของ net_revenue_2026_07_partial
+  --
+  -- คนเดียวถูกนับสองบทบาทในวันเดียว — ไม่มีข้อยกเว้น
+  -- (8 พ.ย. 2569 เคยชนอยู่วันเดียวทั้งฐาน เจ้าของร้านสั่งเก็บฝั่งหมอที่ได้ 600 ฿
+  --  มากกว่าฝั่งรีเซปที่ได้มากสุด 500 ฿ → ลบแถวรีเซปใน migration 20261130110000)
+  ('one_role_per_day_violations', 0),
+  -- พนักงานทุกคนต้องมีแถวใน staff_pay ไม่งั้นยอดคาดหวังเงินเดือนจะตกหล่นเงียบ ๆ
+  ('staff_pay_rows_missing', 0),
+  -- พิสูจน์สูตรหักวันหมอโดยไม่ต้องตรึงตัวเลข: ยอดหัก = อัตราต่อวัน x จำนวนวันหมอ เสมอ
+  ('staff_month_deduction_mismatch', 0),
+  -- greatest(...,0) ใน v_staff_month ต้องกันเงินเดือนติดลบได้ทุกกรณี
+  ('staff_month_negative_salary', 0),
+  -- สองทางคำนวณยอดรวมเงินเดือนต้องตรงกัน: ฟังก์ชันที่กล่องยืนยันการจ่ายเรียก
+  -- กับผลรวม net_salary ของ view (ถ้าเพี้ยน แปลว่ามีใครไปเขียนสูตรซ้ำอีกที่)
+  ('salary_expected_mismatch', 0),
   ('commission_2026_06',  140415),
   ('expenses_fixed_06',   104648),
   -- Excel เดิมไม่มีงวด "ค่ามือพนักงานนวด 1-10/6/69" 42,935 บาท — เจ้าของร้านยืนยัน
@@ -450,6 +468,41 @@ actual(check_name, actual_value) as (
     ) s on s.sale_date = d.sale_date
     where d.room_fee_total <> s.raw_room_fee
   ) bad
+
+  union all
+  select 'one_role_per_day_violations', count(*)
+  from public.attendance a
+  join public.staff_members sm on sm.id = a.staff_id
+  join public.attendance t on t.therapist_id = sm.therapist_id
+                          and t.work_date = a.work_date
+  where sm.therapist_id is not null
+
+  union all
+  select 'staff_pay_rows_missing', count(*)
+  from public.staff_members sm
+  left join public.staff_pay sp on sp.staff_id = sm.id
+  where sp.staff_id is null
+
+  union all
+  select 'staff_month_deduction_mismatch', count(*)
+  from public.v_staff_month
+  where salary_deduction <> daily_rate * therapist_days
+
+  union all
+  select 'staff_month_negative_salary', count(*)
+  from public.v_staff_month
+  where net_salary < 0
+
+  union all
+  -- เทียบของเดือนปัจจุบัน (เดือนที่ยังเดินอยู่คือเดือนที่เพี้ยนแล้วเจ็บที่สุด)
+  select 'salary_expected_mismatch',
+         case when public.staff_salary_expected(date_trunc('month', current_date)::date)
+                 = coalesce((select sum(vm.net_salary)
+                             from public.v_staff_month vm
+                             join public.staff_members sm on sm.id = vm.staff_id
+                             where vm.month = date_trunc('month', current_date)::date
+                               and sm.is_active), 0)
+              then 0 else 1 end
 )
 select
   e.check_name,
