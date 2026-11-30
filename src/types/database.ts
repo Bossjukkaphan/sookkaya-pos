@@ -1620,7 +1620,6 @@ export type Database = {
       }
       staff_members: {
         Row: {
-          base_salary: number
           created_at: string
           id: string
           is_active: boolean
@@ -1631,7 +1630,6 @@ export type Database = {
           therapist_id: string | null
         }
         Insert: {
-          base_salary?: number
           created_at?: string
           id?: string
           is_active?: boolean
@@ -1642,7 +1640,6 @@ export type Database = {
           therapist_id?: string | null
         }
         Update: {
-          base_salary?: number
           created_at?: string
           id?: string
           is_active?: boolean
