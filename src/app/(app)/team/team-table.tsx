@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useState } from "react"
 
 import type { PersonSummary } from "@/lib/hr"
@@ -53,9 +54,12 @@ function SortableTh({
 export function TeamTable({
   rows,
   showMoney,
+  hrefOf,
 }: {
   rows: PersonSummary[]
   showMoney: boolean
+  /** มีก็ทำให้ชื่อกดไปหน้ารายได้รายคนได้ ไม่มีก็แสดงเป็นข้อความเฉยๆ */
+  hrefOf?: (personId: string) => string
 }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null)
 
@@ -109,7 +113,15 @@ export function TeamTable({
         <tbody className="divide-y">
           {sorted.map((r) => (
             <tr key={r.personId} className="hover:bg-slate-50">
-              <td className="px-4 py-2 font-medium whitespace-nowrap sm:px-6">{r.name}</td>
+              <td className="px-4 py-2 font-medium whitespace-nowrap sm:px-6">
+                {hrefOf ? (
+                  <Link href={hrefOf(r.personId)} className="text-emerald-700 hover:underline">
+                    {r.name}
+                  </Link>
+                ) : (
+                  r.name
+                )}
+              </td>
               <td className="px-2 py-2 text-right">{r.daysWorked}</td>
               <td className="px-2 py-2 text-right text-slate-500">
                 {r.daysPlannedOff > 0 ? r.daysPlannedOff : <span className="text-slate-300">0</span>}

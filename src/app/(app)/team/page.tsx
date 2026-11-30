@@ -6,6 +6,7 @@ import { getMyProfile } from "@/lib/auth"
 import { formatThaiDate, todayInShopTz } from "@/lib/datetime"
 import { formatBaht } from "@/lib/constants"
 import { pickStars, summarizeWorkdays, type AttendanceInput, type SaleInput } from "@/lib/hr"
+import { monthKeyOf } from "@/lib/staff-month"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { StatCard } from "@/components/stat-card"
 import { TeamTable } from "./team-table"
@@ -288,6 +289,7 @@ export default async function TeamPage({
           ) : (
             <TeamTable
               rows={staffRows.map((r) => ({ ...r, name: `${r.name} · ${roleOf.get(r.personId) ?? ""}` }))}
+              hrefOf={(personId) => `/team/${personId}?month=${monthKeyOf(from)}`}
               showMoney={false}
             />
           )}
