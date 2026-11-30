@@ -86,6 +86,7 @@ describe("sellerOptions", () => {
       workedTherapistIds: ["t1"],
     })
     expect(out.filter((o) => o.worked).map((o) => o.id)).toEqual(["s2", "t1"])
+    expect(out.every((o) => o.retired === false)).toBe(true)
     expect(out.map((o) => o.id)).toEqual(["s2", "t1", "s1"])
     expect(out.find((o) => o.id === "t1")?.kind).toBe("therapist")
   })
@@ -97,7 +98,30 @@ describe("sellerOptions", () => {
       workedStaffIds: [],
       workedTherapistIds: [],
     })
-    expect(out).toEqual([{ kind: "reception", id: "s1", name: "กี้", worked: false }])
+    expect(out).toEqual([
+      { kind: "reception", id: "s1", name: "กี้", worked: false, retired: false },
+    ])
+  })
+
+  // ใบเก่าของคนที่ลาออกไปแล้วต้องยังระบุคนเชียร์ได้ — ไม่งั้นเติมย้อนหลังไม่ได้เลย
+  // และ "คนที่เคยอยู่" ต้องไปอยู่ท้ายลิสต์พร้อมป้ายบอก ไม่ใช่หายไปเฉย ๆ
+  it("คนที่ออกไปแล้วยังอยู่ในลิสต์ แต่อยู่ท้ายสุดและมีป้าย", () => {
+    const out = sellerOptions({
+      staff: [
+        { id: "s1", name: "กี้" },
+        { id: "s2", name: "ดา", retired: true },
+      ],
+      therapists: [
+        { id: "t1", name: "หมอเอ", retired: true },
+        { id: "t2", name: "หมอบี" },
+      ],
+      workedStaffIds: ["s2"],
+      workedTherapistIds: [],
+    })
+    // คนที่เข้างานวันนั้นมาก่อนเสมอ แม้ตอนนี้จะออกไปแล้ว
+    expect(out.map((o) => o.id)).toEqual(["s2", "s1", "t2", "t1"])
+    expect(out.find((o) => o.id === "t1")?.retired).toBe(true)
+    expect(out.find((o) => o.id === "s1")?.retired).toBe(false)
   })
 
   it("ลิสต์ว่างทั้งหมดไม่พัง", () => {
@@ -113,9 +137,18 @@ describe("sellerOptions", () => {
 })
 
 describe("parseSellerValue", () => {
+  const STAFF_ID = "e41fbbc3-4e23-42ba-9617-fdd2a7db0b7b"
+  const THERAPIST_ID = "04b172e3-e506-43d4-b56c-a4691795ae8b"
+
   it("สองฝั่งที่ถูกต้อง", () => {
-    expect(parseSellerValue("reception:s1")).toEqual({ kind: "reception", id: "s1" })
-    expect(parseSellerValue("therapist:t1")).toEqual({ kind: "therapist", id: "t1" })
+    expect(parseSellerValue(`reception:${STAFF_ID}`)).toEqual({
+      kind: "reception",
+      id: STAFF_ID,
+    })
+    expect(parseSellerValue(`therapist:${THERAPIST_ID}`)).toEqual({
+      kind: "therapist",
+      id: THERAPIST_ID,
+    })
   })
 
   // ฟอร์มที่ส่งค่าเพี้ยนมาต้องไม่ทำให้การเติมเงินของลูกค้าล้ม — ถือว่า "ไม่ระบุ"
@@ -124,13 +157,22 @@ describe("parseSellerValue", () => {
     expect(parseSellerValue(null)).toBeNull()
     expect(parseSellerValue(undefined)).toBeNull()
     expect(parseSellerValue("reception:")).toBeNull()
-    expect(parseSellerValue("weird:s1")).toBeNull()
-    expect(parseSellerValue("s1")).toBeNull()
+    expect(parseSellerValue(`weird:${STAFF_ID}`)).toBeNull()
+    expect(parseSellerValue(STAFF_ID)).toBeNull()
   })
 
-  it("id ที่มี ':' ปนมาไม่ถูกตัดทิ้งเงียบ ๆ จนกลายเป็นคนอื่น", () => {
-    // split(":") คืนสองตัวแรก — id ที่มี ':' จะได้แค่ส่วนหน้า ซึ่งจะไม่ตรง uuid ไหนเลย
-    // และ FK ในฐานข้อมูลจะปฏิเสธ ไม่ใช่ผูกคอมผิดคน
-    expect(parseSellerValue("reception:a:b")).toEqual({ kind: "reception", id: "a" })
+  // ของเดิมปล่อย id ที่ไม่ใช่ uuid ผ่านไปให้ฐานข้อมูลปฏิเสธ ซึ่งแปลว่า
+  // "การเติมเงินของลูกค้าล้มทั้งใบเพราะช่องคอมที่ไม่บังคับ" — ตรงข้ามกับที่ตั้งใจ
+  it("id ที่ไม่ใช่ uuid = ไม่ระบุ (ห้ามปล่อยไปให้ insert ล้ม)", () => {
+    expect(parseSellerValue("reception:a:b")).toBeNull()
+    expect(parseSellerValue("reception:abc")).toBeNull()
+    expect(parseSellerValue("therapist:123")).toBeNull()
+  })
+
+  it("uuid จริงผ่าน (ตัวพิมพ์ใหญ่ก็ได้)", () => {
+    expect(parseSellerValue("therapist:04B172E3-E506-43D4-B56C-A4691795AE8B")).toEqual({
+      kind: "therapist",
+      id: "04B172E3-E506-43D4-B56C-A4691795AE8B",
+    })
   })
 })

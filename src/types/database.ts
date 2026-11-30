@@ -294,6 +294,13 @@ export type Database = {
             foreignKeyName: "credit_expiry_alerts_topup_id_fkey"
             columns: ["topup_id"]
             isOneToOne: false
+            referencedRelation: "v_package_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_expiry_alerts_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
             referencedRelation: "v_topup_balances"
             referencedColumns: ["topup_id"]
           },
@@ -595,6 +602,13 @@ export type Database = {
             foreignKeyName: "member_topup_adjustments_topup_id_fkey"
             columns: ["topup_id"]
             isOneToOne: false
+            referencedRelation: "v_package_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topup_adjustments_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
             referencedRelation: "v_topup_balances"
             referencedColumns: ["topup_id"]
           },
@@ -634,6 +648,13 @@ export type Database = {
             columns: ["topup_id"]
             isOneToOne: false
             referencedRelation: "member_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topup_edits_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "v_package_topups"
             referencedColumns: ["id"]
           },
           {
@@ -1054,6 +1075,13 @@ export type Database = {
             foreignKeyName: "point_transactions_topup_id_fkey"
             columns: ["topup_id"]
             isOneToOne: false
+            referencedRelation: "v_package_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "point_transactions_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
             referencedRelation: "v_topup_balances"
             referencedColumns: ["topup_id"]
           },
@@ -1380,6 +1408,13 @@ export type Database = {
             columns: ["topup_id"]
             isOneToOne: false
             referencedRelation: "member_topups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_credit_allocations_topup_id_fkey"
+            columns: ["topup_id"]
+            isOneToOne: false
+            referencedRelation: "v_package_topups"
             referencedColumns: ["id"]
           },
           {
@@ -2007,6 +2042,65 @@ export type Database = {
           unassigned_topups: number | null
         }
         Relationships: []
+      }
+      v_package_topups: {
+        Row: {
+          cash_received: number | null
+          commission: number | null
+          customer_id: string | null
+          customer_name: string | null
+          customer_nickname: string | null
+          id: string | null
+          month: string | null
+          sold_by_staff_id: string | null
+          sold_by_therapist_id: string | null
+          tier: string | null
+          topup_date: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "member_balances"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "member_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "v_customer_issues"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "member_topups_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "v_customer_ltv"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
+            columns: ["sold_by_staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_therapist_id_fkey"
+            columns: ["sold_by_therapist_id"]
+            isOneToOne: false
+            referencedRelation: "therapists"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       v_point_balances: {
         Row: {

@@ -61,7 +61,8 @@ export function TopupForm({ sellers = [] }: { sellers?: SellerOption[] }) {
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const formData = new FormData(form)
 
     startTransition(async () => {
       const result = await createTopup(formData)
@@ -71,6 +72,11 @@ export function TopupForm({ sellers = [] }: { sellers?: SellerOption[] }) {
         setSearch("")
         setTierName("")
         setPaymentMethod("")
+        // ล้างช่องที่ไม่ได้ผูกกับ state ด้วย (คนเชียร์ขาย · หมายเหตุ)
+        // ไม่งั้นค่าของบิลที่แล้วค้างอยู่ในฟอร์มที่ "ดูเหมือนว่าง" แล้วบิลถัดไป
+        // จะถูกบันทึกคอมให้คนเดิมเงียบ ๆ — หน้าตรวจสอบจับไม่ได้ด้วยเพราะมันเห็นแค่
+        // "ระบุแล้ว" ไม่ได้เห็นว่า "ระบุถูกไหม"
+        form.reset()
         router.refresh()
       } else {
         toast.error(result.error)
@@ -219,24 +225,29 @@ export function TopupForm({ sellers = [] }: { sellers?: SellerOption[] }) {
             defaultValue=""
           >
             <option value="">— ยังไม่ระบุ —</option>
-            <optgroup label="เข้างานวันนี้">
-              {sellers
-                .filter((o) => o.worked)
-                .map((o) => (
-                  <option key={`${o.kind}:${o.id}`} value={`${o.kind}:${o.id}`}>
-                    {o.name} · {sellerLabel(o.kind)}
-                  </option>
-                ))}
-            </optgroup>
-            <optgroup label="คนอื่น">
-              {sellers
-                .filter((o) => !o.worked)
-                .map((o) => (
-                  <option key={`${o.kind}:${o.id}`} value={`${o.kind}:${o.id}`}>
-                    {o.name} · {sellerLabel(o.kind)}
-                  </option>
-                ))}
-            </optgroup>
+            {/* ตอนเช้าก่อนใครเช็คอิน กลุ่มนี้จะว่าง — ไม่ render หัวข้อเปล่า ๆ */}
+            {sellers.some((o) => o.worked) && (
+              <optgroup label="เข้างานวันนี้">
+                {sellers
+                  .filter((o) => o.worked)
+                  .map((o) => (
+                    <option key={`${o.kind}:${o.id}`} value={`${o.kind}:${o.id}`}>
+                      {o.name} · {sellerLabel(o.kind)}
+                    </option>
+                  ))}
+              </optgroup>
+            )}
+            {sellers.some((o) => !o.worked) && (
+              <optgroup label="คนอื่น">
+                {sellers
+                  .filter((o) => !o.worked)
+                  .map((o) => (
+                    <option key={`${o.kind}:${o.id}`} value={`${o.kind}:${o.id}`}>
+                      {o.name} · {sellerLabel(o.kind)}
+                    </option>
+                  ))}
+              </optgroup>
+            )}
           </select>
           <p className="text-xs text-slate-500">
             ขายได้ก่อนนวด = พนักงานต้อนรับ · ขายได้หลังนวดโดยมีหมอมาด้วย = หมอคนนั้น ·

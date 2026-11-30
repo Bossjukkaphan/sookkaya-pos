@@ -607,19 +607,42 @@ actual(check_name, actual_value) as (
   select 'package_month_totals_mismatch', count(*)
   from (
     select date_trunc('month', t.topup_date)::date as month,
-           sum(round(t.cash_received * 0.03)) as pool
+           count(*)                                as topups,
+           sum(t.cash_received)                    as sold_amount,
+           sum(round(t.cash_received * 0.03))      as pool,
+           count(*) filter (
+             where t.sold_by_staff_id is null and t.sold_by_therapist_id is null
+           )                                       as unassigned_topups,
+           coalesce(sum(t.cash_received) filter (
+             where t.sold_by_staff_id is null and t.sold_by_therapist_id is null
+           ), 0)                                   as unassigned_amount,
+           coalesce(sum(round(t.cash_received * 0.03)) filter (
+             where t.sold_by_staff_id is null and t.sold_by_therapist_id is null
+           ), 0)                                   as unassigned_commission
     from public.member_topups t
     where t.is_active
     group by 1
   ) raw
   join public.v_package_month_totals vt on vt.month = raw.month
   left join lateral (
-    select coalesce(sum(c.commission), 0) as per_person
+    select coalesce(sum(c.commission), 0)   as per_person,
+           coalesce(sum(c.sold_amount), 0)  as per_person_sold,
+           coalesce(sum(c.topups), 0)       as per_person_topups
     from public.v_package_commission_month c
     where c.month = raw.month
   ) pc on true
+  -- ตรวจทุกตัวเลขที่หน้าจอแสดง ไม่ใช่แค่ยอดคอม: "ยอดสมาชิกเดือนนี้" (sold_amount)
+  -- คือตัวเลขหัวตารางที่เจ้าของร้านดูก่อนเพื่อน ถ้ามันเพี้ยนต้องรู้ด้วย
   where vt.commission_pool <> raw.pool
+     or vt.sold_amount <> raw.sold_amount
+     or vt.topups <> raw.topups
+     or vt.unassigned_topups <> raw.unassigned_topups
+     or vt.unassigned_amount <> raw.unassigned_amount
+     or vt.unassigned_commission <> raw.unassigned_commission
+     -- สมการอนุรักษ์: รายคน + ยังไม่ระบุ = ทั้งก้อน (ทั้งยอดคอม ยอดขาย และจำนวนใบ)
      or vt.commission_pool <> pc.per_person + vt.unassigned_commission
+     or vt.sold_amount <> pc.per_person_sold + vt.unassigned_amount
+     or vt.topups <> pc.per_person_topups + vt.unassigned_topups
 
   union all
   select 'package_commission_in_staff_view_mismatch', count(*)

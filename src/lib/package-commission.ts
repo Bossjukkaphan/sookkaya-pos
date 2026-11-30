@@ -64,6 +64,8 @@ export type SellerOption = {
   name: string
   /** วันนั้นคนนี้ลงเข้างานไหม — ใช้ดันขึ้นหัวลิสต์ให้กดง่าย */
   worked: boolean
+  /** ลาออก/ปิดชื่อไปแล้ว — ยังเลือกได้ (ใบเก่าเป็นของเขาจริง) แต่ไปอยู่ท้ายลิสต์ */
+  retired: boolean
 }
 
 /**
@@ -72,6 +74,11 @@ export type SellerOption = {
  * ระบบไม่เดาคนเชียร์เอง (ดูสเปกข้อ 3.2) — ลำดับนี้คือการช่วยให้คนกดง่าย
  * ไม่ใช่การเลือกให้ · คนที่ไม่ได้เข้างานวันนั้นยังอยู่ในลิสต์ เพราะใบที่คีย์ย้อนหลัง
  * อาจเป็นคนที่ลืมติ๊กเข้างาน
+ *
+ * **คนที่ลาออก/ปิดชื่อไปแล้วต้องอยู่ในลิสต์ด้วย** สำหรับหน้าตรวจสอบย้อนหลัง —
+ * ใบเติมเงินของเดือนก่อน ๆ คนที่เชียร์ขายจริงอาจไม่อยู่กับร้านแล้ว ถ้าตัดเขาออก
+ * เจ้าของร้านจะเหลือแค่สองทาง: ปล่อยว่างตลอดไป หรือกดชื่อคนที่ยังอยู่ (= คอมผิดคน)
+ * ฐานข้อมูลรองรับอยู่แล้ว (view ไม่กรอง is_active/status) ขาดแต่ฝั่งหน้าจอ
  */
 export function sellerOptions({
   staff,
@@ -79,8 +86,8 @@ export function sellerOptions({
   workedStaffIds,
   workedTherapistIds,
 }: {
-  staff: { id: string; name: string }[]
-  therapists: { id: string; name: string }[]
+  staff: { id: string; name: string; retired?: boolean }[]
+  therapists: { id: string; name: string; retired?: boolean }[]
   workedStaffIds: string[]
   workedTherapistIds: string[]
 }): SellerOption[] {
@@ -90,15 +97,23 @@ export function sellerOptions({
       id: s.id,
       name: s.name,
       worked: workedStaffIds.includes(s.id),
+      retired: Boolean(s.retired),
     })),
     ...therapists.map((t) => ({
       kind: "therapist" as const,
       id: t.id,
       name: t.name,
       worked: workedTherapistIds.includes(t.id),
+      retired: Boolean(t.retired),
     })),
   ]
-  return [...all.filter((o) => o.worked), ...all.filter((o) => !o.worked)]
+  // เข้างานวันนั้น → คนที่ยังอยู่ → คนที่ออกไปแล้ว (คนที่เข้างานวันนั้นมาก่อนเสมอ
+  // แม้ตอนนี้จะออกไปแล้ว เพราะวันนั้นเขาอยู่หน้าร้านจริง)
+  return [
+    ...all.filter((o) => o.worked),
+    ...all.filter((o) => !o.worked && !o.retired),
+    ...all.filter((o) => !o.worked && o.retired),
+  ]
 }
 
 /**
@@ -115,6 +130,11 @@ export function parseSellerValue(
   value: string | null | undefined
 ): { kind: SellerKind; id: string } | null {
   const [kind, id] = (value ?? "").split(":")
-  if ((kind === "reception" || kind === "therapist") && id) return { kind, id }
-  return null
+  if (kind !== "reception" && kind !== "therapist") return null
+  // ต้องเป็น uuid จริง ไม่ใช่แค่ "มีอะไรสักอย่าง" — ถ้าปล่อยค่าเพี้ยนผ่านไปถึง insert
+  // ฐานข้อมูลจะปฏิเสธทั้งใบ แปลว่าการเติมเงินของลูกค้าล้มเพราะช่องคอมที่ไม่บังคับ
+  if (!UUID_RE.test(id ?? "")) return null
+  return { kind, id }
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

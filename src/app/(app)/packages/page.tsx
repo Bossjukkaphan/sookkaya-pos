@@ -53,9 +53,9 @@ export default async function PackagesPage({
     { data: sellerRows, error: sellerErr },
     { data: totalsRows, error: totalsErr },
     { data: topups, error: topupErr },
-    { data: staff },
-    { data: therapists },
-    { data: attendance },
+    { data: staff, error: staffErr },
+    { data: therapists, error: therapistErr },
+    { data: attendance, error: attErr },
   ] = await Promise.all([
     supabase
       .from("v_package_commission_month")
@@ -66,22 +66,20 @@ export default async function PackagesPage({
       .select("*")
       .eq("month", monthKey)
       .maybeSingle(),
+    // อ่านจาก view ที่คิดคอมรายใบมาแล้ว — หน้านี้ไม่คิด % เอง
     supabase
-      .from("member_topups")
+      .from("v_package_topups")
       .select(
-        "id, topup_date, tier, cash_received, customer_id, sold_by_staff_id, sold_by_therapist_id, customers(name, nickname)"
+        "id, topup_date, tier, cash_received, commission, customer_id, customer_name, customer_nickname, sold_by_staff_id, sold_by_therapist_id"
       )
-      .eq("is_active", true)
       .gte("topup_date", monthKey)
       .lt("topup_date", monthEnd)
       .order("topup_date"),
-    supabase
-      .from("staff_members")
-      .select("id, name")
-      .eq("is_active", true)
-      .order("sort")
-      .order("name"),
-    supabase.from("therapists").select("id, name").eq("status", "active").order("name"),
+    // ไม่กรอง is_active/status โดยเจตนา — ใบเก่าของเดือนก่อน ๆ คนที่เชียร์ขายจริง
+    // อาจลาออกไปแล้ว ถ้าตัดเขาออกจากลิสต์ เจ้าของร้านจะเหลือแค่ "ปล่อยว่างตลอดไป"
+    // หรือ "กดชื่อคนที่ยังอยู่" ซึ่งคือคอมผิดคน (126 จาก 154 ใบอยู่ในเดือนที่มีคนออกไปแล้ว)
+    supabase.from("staff_members").select("id, name, is_active").order("sort").order("name"),
+    supabase.from("therapists").select("id, name, status").order("name"),
     // อ่านการเข้างานของเดือนครั้งเดียวแล้วแจกให้แต่ละแถว — ไม่ยิงต่อแถว
     supabase
       .from("attendance")
@@ -91,6 +89,9 @@ export default async function PackagesPage({
   ])
 
   const readError = sellerErr?.message ?? totalsErr?.message ?? topupErr?.message ?? null
+  // ลิสต์คนเชียร์อ่านไม่ได้ = ช่องเลือกจะว่างเปล่าทั้งหน้า ต้องบอก ไม่ใช่ปล่อยให้ดูเหมือน
+  // "ไม่มีใครให้เลือก" (กับดักเดียวกับที่หน้า /team/[id] เขียนคอมเมนต์เตือนไว้)
+  const pickerError = staffErr?.message ?? therapistErr?.message ?? attErr?.message ?? null
 
   const sellers = (sellerRows ?? []).map((r) => ({
     ...r,
@@ -206,6 +207,15 @@ export default async function PackagesPage({
             />
           </div>
 
+          {pickerError && (
+            <Card className="border-amber-300 bg-amber-50">
+              <CardContent className="py-3 text-sm text-amber-900">
+                อ่านรายชื่อคนเชียร์ขายไม่สำเร็จ ({pickerError}) — ช่องเลือกคนเชียร์จะว่าง
+                ตัวเลขด้านบนยังถูกต้อง ลองรีเฟรชอีกครั้ง
+              </CardContent>
+            </Card>
+          )}
+
           {sellerTable("🙋 หน้าบ้าน (พนักงานต้อนรับ)", split.reception, split.receptionTotal)}
           {sellerTable("💆 หลังบ้าน (หมอนวด)", split.therapist, split.therapistTotal)}
 
@@ -227,9 +237,6 @@ export default async function PackagesPage({
               ) : (
                 <ul className="divide-y text-sm">
                   {(topups ?? []).map((t) => {
-                    const customer = t.customers as
-                      | { name: string | null; nickname: string | null }
-                      | null
                     const current = t.sold_by_staff_id
                       ? `reception:${t.sold_by_staff_id}`
                       : t.sold_by_therapist_id
@@ -243,23 +250,37 @@ export default async function PackagesPage({
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-medium">
                             <Link href={`/customers/${t.customer_id}`} className="hover:underline">
-                              {customer?.nickname?.trim() || customer?.name?.trim() || "ลูกค้า"}
+                              {t.customer_nickname?.trim() || t.customer_name?.trim() || "ลูกค้า"}
                             </Link>
                             <span className="ml-2 font-normal text-slate-500">{t.tier}</span>
                           </p>
                           <p className="text-xs text-slate-500">
-                            {formatThaiDate(t.topup_date)} · เงินสด{" "}
-                            {formatBaht(Number(t.cash_received ?? 0))} ฿
+                            {formatThaiDate(t.topup_date!)} · เงินสด{" "}
+                            {formatBaht(Number(t.cash_received ?? 0))} ฿ · คอม{" "}
+                            <span className="font-medium text-emerald-700">
+                              {formatBaht(Number(t.commission ?? 0))} ฿
+                            </span>
                           </p>
                         </div>
                         <SellerPicker
-                          topupId={t.id}
+                          // key รวมค่าปัจจุบันไว้ด้วย — เครื่องอื่นเปลี่ยนคนเชียร์แล้ว
+                          // หน้านี้ refresh ตัวเลือกต้องเด้งตาม ไม่ใช่ค้างค่าเก่าของ state
+                          key={`${t.id}:${current}`}
+                          topupId={t.id!}
                           current={current}
                           options={sellerOptions({
-                            staff: staff ?? [],
-                            therapists: therapists ?? [],
-                            workedStaffIds: workedStaffByDate.get(t.topup_date) ?? [],
-                            workedTherapistIds: workedTherapistByDate.get(t.topup_date) ?? [],
+                            staff: (staff ?? []).map((p) => ({
+                              id: p.id,
+                              name: p.name,
+                              retired: !p.is_active,
+                            })),
+                            therapists: (therapists ?? []).map((p) => ({
+                              id: p.id,
+                              name: p.name,
+                              retired: p.status !== "active",
+                            })),
+                            workedStaffIds: workedStaffByDate.get(t.topup_date!) ?? [],
+                            workedTherapistIds: workedTherapistByDate.get(t.topup_date!) ?? [],
                           })}
                         />
                       </li>

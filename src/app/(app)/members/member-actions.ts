@@ -142,6 +142,7 @@ export async function deleteTopup(
   revalidatePath("/members")
   revalidatePath("/today")
   revalidatePath("/reports")
+  revalidatePath("/packages") // ลบใบ = คอมของใบนั้นหายตาม ยอดเดือนต้องขยับทันที
   revalidatePath(`/customers/${topup.customer_id}`)
   return { ok: true }
 }

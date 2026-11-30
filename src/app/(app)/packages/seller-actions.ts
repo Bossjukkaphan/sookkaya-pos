@@ -57,6 +57,7 @@ export async function setTopupSeller(
   revalidatePath("/packages")
   revalidatePath("/members")
   revalidatePath("/team")
+  revalidatePath("/team/[id]", "page") // หน้ารายได้รายคนโชว์คอมแพ็กเกจของคนนั้น
   revalidatePath(`/customers/${topup.customer_id}`)
   return { ok: true }
 }

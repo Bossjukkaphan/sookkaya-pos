@@ -49,7 +49,11 @@ export function SellerPicker({
   }
 
   const worked = options.filter((o) => o.worked)
-  const others = options.filter((o) => !o.worked)
+  const others = options.filter((o) => !o.worked && !o.retired)
+  // คนที่ลาออก/ปิดชื่อไปแล้ว ยังต้องเลือกได้สำหรับใบเก่า — แยกกลุ่มและติดป้ายไว้
+  // ไม่งั้นค่าที่ตั้งไว้แล้วจะไม่มี option ให้แมตช์ แล้ว <select> จะโชว์ว่าง
+  // ซึ่งดูเหมือน "ไม่มีคนเชียร์" ทั้งที่มีอยู่ — กดผิดทีเดียวคือลบของจริงทิ้ง
+  const retired = options.filter((o) => !o.worked && o.retired)
 
   return (
     <select
@@ -74,6 +78,15 @@ export function SellerPicker({
           {others.map((o) => (
             <option key={`${o.kind}:${o.id}`} value={`${o.kind}:${o.id}`}>
               {o.name} · {sellerLabel(o.kind)}
+            </option>
+          ))}
+        </optgroup>
+      )}
+      {retired.length > 0 && (
+        <optgroup label="ออกไปแล้ว">
+          {retired.map((o) => (
+            <option key={`${o.kind}:${o.id}`} value={`${o.kind}:${o.id}`}>
+              {o.name} · {sellerLabel(o.kind)} (ออกแล้ว)
             </option>
           ))}
         </optgroup>
