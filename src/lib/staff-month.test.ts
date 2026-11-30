@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { buildRoleCalendar, lockedReason, monthKeyOf, shiftMonthKey } from "./staff-month"
+import { buildRoleCalendar, isMonthKey, lockedReason, monthKeyOf, shiftMonthKey } from "./staff-month"
 
 describe("monthKeyOf", () => {
   it("คืนวันที่ 1 ของเดือนนั้น", () => {
@@ -83,5 +83,23 @@ describe("lockedReason", () => {
         checkedInStaffIds: [],
       })
     ).toBeNull()
+  })
+})
+
+describe("isMonthKey", () => {
+  it("รับรูปแบบที่ถูก", () => {
+    expect(isMonthKey("2026-11-01")).toBe(true)
+    expect(isMonthKey("2026-01-01")).toBe(true)
+    expect(isMonthKey("2026-12-01")).toBe(true)
+  })
+  it("ปฏิเสธเดือนที่ไม่มีจริง — ไม่งั้นหน้าขึ้น 'เดือน undefined'", () => {
+    expect(isMonthKey("2026-13-01")).toBe(false)
+    expect(isMonthKey("2026-00-01")).toBe(false)
+    expect(isMonthKey("2026-99-01")).toBe(false)
+  })
+  it("ปฏิเสธรูปแบบอื่น", () => {
+    expect(isMonthKey("2026-11-15")).toBe(false)
+    expect(isMonthKey("")).toBe(false)
+    expect(isMonthKey("2026-11")).toBe(false)
   })
 })

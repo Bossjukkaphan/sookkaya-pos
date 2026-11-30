@@ -48,13 +48,15 @@ with expected(check_name, expected_value) as (values
   ('one_role_per_day_violations', 0),
   -- พนักงานทุกคนต้องมีแถวใน staff_pay ไม่งั้นยอดคาดหวังเงินเดือนจะตกหล่นเงียบ ๆ
   ('staff_pay_rows_missing', 0),
-  -- พิสูจน์สูตรหักวันหมอโดยไม่ต้องตรึงตัวเลข: ยอดหัก = อัตราต่อวัน x จำนวนวันหมอ เสมอ
-  ('staff_month_deduction_mismatch', 0),
-  -- greatest(...,0) ใน v_staff_month ต้องกันเงินเดือนติดลบได้ทุกกรณี
+  -- เงินเดือนใน v_staff_month ต้องตรงกับการคิดใหม่จาก staff_pay + attendance ดิบ ๆ
+  -- (คิดสดด้วยเลขคณิตในด่านนี้ ไม่เรียก staff_daily_rate/staff_net_salary ที่ view ใช้
+  --  ไม่งั้นจะเทียบนิพจน์เดียวกันกับตัวเอง = ไม่มีวันจับอะไรได้)
+  -- ตรวจทั้ง net_salary และ therapist_days จึงจับ join/group ที่เพี้ยนใน view ได้ด้วย
+  ('staff_month_salary_mismatch', 0),
+  -- greatest(...,0) ใน v_staff_month ต้องกันเงินเดือนติดลบ — วันนี้ล้มไม่ได้ด้วยข้อมูลจริง
+  -- (จำนวนวันในเดือนไม่เกิน 31 ยอดหักจึงน้อยกว่าเงินเดือนเสมอ) เก็บไว้เป็นด่านกันการแก้ view
+  -- ในอนาคต: ถ้าใครถอด greatest() ออก ด่านนี้จะ FAIL ทันทีที่ข้อมูลเข้าเงื่อนไข
   ('staff_month_negative_salary', 0),
-  -- สองทางคำนวณยอดรวมเงินเดือนต้องตรงกัน: ฟังก์ชันที่กล่องยืนยันการจ่ายเรียก
-  -- กับผลรวม net_salary ของ view (ถ้าเพี้ยน แปลว่ามีใครไปเขียนสูตรซ้ำอีกที่)
-  ('salary_expected_mismatch', 0),
   ('commission_2026_06',  140415),
   ('expenses_fixed_06',   104648),
   -- Excel เดิมไม่มีงวด "ค่ามือพนักงานนวด 1-10/6/69" 42,935 บาท — เจ้าของร้านยืนยัน
@@ -484,25 +486,27 @@ actual(check_name, actual_value) as (
   where sp.staff_id is null
 
   union all
-  select 'staff_month_deduction_mismatch', count(*)
-  from public.v_staff_month
-  where salary_deduction <> daily_rate * therapist_days
+  -- คิดใหม่จากศูนย์: นับวันหมอจาก attendance เอง แล้วคิดเงินเดือนด้วยเลขคณิตตรง ๆ
+  -- ห้ามเรียก staff_net_salary/staff_daily_rate ตรงนี้ เพราะ view ก็ใช้สองตัวนั้น
+  -- จะกลายเป็นเทียบนิพจน์เดียวกันกับตัวเองแล้วไม่มีวันจับอะไรได้
+  select 'staff_month_salary_mismatch', count(*)
+  from public.v_staff_month vm
+  join public.staff_pay sp on sp.staff_id = vm.staff_id
+  join public.staff_members sm on sm.id = vm.staff_id
+  left join lateral (
+    select count(*)::int as d
+    from public.attendance a
+    where sm.therapist_id is not null
+      and a.therapist_id = sm.therapist_id
+      and date_trunc('month', a.work_date)::date = vm.month
+  ) t on true
+  where vm.therapist_days <> t.d
+     or vm.net_salary <> greatest(sp.base_salary - round(sp.base_salary / 30) * t.d, 0)
 
   union all
   select 'staff_month_negative_salary', count(*)
   from public.v_staff_month
   where net_salary < 0
-
-  union all
-  -- เทียบของเดือนปัจจุบัน (เดือนที่ยังเดินอยู่คือเดือนที่เพี้ยนแล้วเจ็บที่สุด)
-  select 'salary_expected_mismatch',
-         case when public.staff_salary_expected(date_trunc('month', current_date)::date)
-                 = coalesce((select sum(vm.net_salary)
-                             from public.v_staff_month vm
-                             join public.staff_members sm on sm.id = vm.staff_id
-                             where vm.month = date_trunc('month', current_date)::date
-                               and sm.is_active), 0)
-              then 0 else 1 end
 )
 select
   e.check_name,

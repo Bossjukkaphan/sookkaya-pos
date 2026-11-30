@@ -29,14 +29,10 @@ export async function updateStaffMember(
   }
 
   const supabase = await createClient()
-  const { data: updated, error } = await supabase
-    .from("staff_members")
-    .update({ is_active: input.isActive })
-    .eq("id", id)
-    .select("id")
-  if (error) return { ok: false, error: error.message }
-  if (!updated || updated.length === 0) return { ok: false, error: "ไม่พบพนักงานคนนี้" }
 
+  // เขียนสองตาราง ไม่ได้อยู่ทรานแซกชันเดียว จึงเรียงให้ก้อนที่เสียหายน้อยกว่าไปก่อน
+  // และถ้าก้อนที่สองล้ม ต้องบอกตรง ๆ ว่าอะไรถูกบันทึกไปแล้ว ห้ามบอกแค่ "ไม่สำเร็จ"
+  // ไม่งั้นผู้ใช้จะเข้าใจว่าไม่มีอะไรเปลี่ยน ทั้งที่สถานะเปลี่ยนไปแล้วครึ่งเดียว
   const { error: payErr } = await supabase.from("staff_pay").upsert(
     {
       staff_id: id,
@@ -46,7 +42,20 @@ export async function updateStaffMember(
     },
     { onConflict: "staff_id" }
   )
-  if (payErr) return { ok: false, error: payErr.message }
+  if (payErr) return { ok: false, error: `บันทึกเงินเดือนไม่สำเร็จ ยังไม่มีอะไรเปลี่ยน (${payErr.message})` }
+
+  const { data: updated, error } = await supabase
+    .from("staff_members")
+    .update({ is_active: input.isActive })
+    .eq("id", id)
+    .select("id")
+  if (error)
+    return {
+      ok: false,
+      error: `เงินเดือนบันทึกแล้ว แต่เปลี่ยนสถานะ "ยังทำงาน" ไม่สำเร็จ (${error.message})`,
+    }
+  if (!updated || updated.length === 0)
+    return { ok: false, error: 'เงินเดือนบันทึกแล้ว แต่ไม่พบพนักงานคนนี้ให้เปลี่ยนสถานะ' }
 
   revalidatePath("/team")
   revalidatePath("/commission") // ยอดคาดหวังงวดเงินเดือนเปลี่ยนตาม

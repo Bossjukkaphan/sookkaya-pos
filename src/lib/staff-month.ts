@@ -9,6 +9,16 @@
  * ดู docs/superpowers/specs/2026-11-30-staff-pay-privacy-and-dual-role-design.md
  */
 
+/**
+ * รูปแบบคีย์เดือนที่ยอมรับได้ = "YYYY-MM-01" โดย MM ต้องเป็น 01-12
+ *
+ * `\d{2}` เฉย ๆ ยอมรับ 13-99 ซึ่งทำให้ชื่อเดือนบนหน้าจอขึ้น "เดือน undefined"
+ * (THAI_MONTHS[12] ไม่มีค่า) จึงต้องจำกัดช่วงจริง
+ */
+export function isMonthKey(value: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])-01$/.test(value)
+}
+
 /** คืน "YYYY-MM-01" ของเดือนที่วันที่นี้อยู่ */
 export function monthKeyOf(iso: string): string {
   return `${iso.slice(0, 7)}-01`

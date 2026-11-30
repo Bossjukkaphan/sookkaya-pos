@@ -135,10 +135,18 @@ export default async function TeamPage({
 
   // เงินเดือนอยู่คนละตารางเพราะ RLS เปิดให้เฉพาะ admin — ผู้จัดการจะได้ศูนย์แถวกลับมาเอง
   // จึงไม่ต้องเขียนด่านสิทธิ์ซ้ำตรงนี้ ยิงเฉพาะตอนเป็น admin เพื่อไม่ให้เสียคิวรีเปล่า
+  //
+  // ⚠️ ถ้าอ่านไม่สำเร็จ ห้ามแปลงเป็น 0 เงียบ ๆ — การ์ดเงินเดือนเอาค่านี้ไปตั้งเป็นค่าเริ่มต้น
+  // ของช่องกรอก ถ้าโชว์ 0 แล้วเจ้าของร้านกดบันทึกแถวนั้น (เช่นเพื่อติ๊ก "ยังทำงาน" ออก)
+  // จะเขียน base_salary = 0 ทับเงินเดือนจริงโดยไม่มีอะไรให้ย้อน
   const salaryOf = new Map<string, number>()
+  let salaryReadFailed: string | null = null
   if (profile?.role === "admin") {
-    const { data: payRows } = await supabase.from("staff_pay").select("staff_id, base_salary")
-    for (const row of payRows ?? []) salaryOf.set(row.staff_id, Number(row.base_salary ?? 0))
+    const { data: payRows, error: payErr } = await supabase
+      .from("staff_pay")
+      .select("staff_id, base_salary")
+    if (payErr) salaryReadFailed = payErr.message
+    else for (const row of payRows ?? []) salaryOf.set(row.staff_id, Number(row.base_salary ?? 0))
   }
 
   const totalDays = therapistRows.reduce((s, r) => s + r.daysWorked, 0) +
@@ -298,7 +306,16 @@ export default async function TeamPage({
 
       {/* เงินเดือนเฉพาะเจ้าของร้าน — บัญชี manager คือบัญชีที่พนักงานหน้าร้านใช้ร่วมกัน
           RLS ของ staff_pay กันไว้อีกชั้นแล้ว ตรงนี้คือไม่ให้การ์ดโผล่มาให้สับสน */}
-      {profile?.role === "admin" && (
+      {profile?.role === "admin" && salaryReadFailed && (
+        <Card className="border-red-300 bg-red-50">
+          <CardContent className="py-4 text-sm text-red-800">
+            อ่านเงินเดือนไม่สำเร็จ ({salaryReadFailed}) — ซ่อนการ์ดแก้เงินเดือนไว้ก่อน
+            เพื่อกันการบันทึกทับของจริงเป็น 0 · ลองรีเฟรชอีกครั้ง
+          </CardContent>
+        </Card>
+      )}
+
+      {profile?.role === "admin" && !salaryReadFailed && (
         <StaffSalaryCard
           staff={(staff ?? []).map((s) => ({
             id: s.id,

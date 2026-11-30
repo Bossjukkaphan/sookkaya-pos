@@ -1,11 +1,11 @@
 import Link from "next/link"
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
 
 import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
 import { formatThaiDate, todayInShopTz } from "@/lib/datetime"
 import { formatBaht } from "@/lib/constants"
-import { buildRoleCalendar, monthKeyOf, shiftMonthKey, type DayRole } from "@/lib/staff-month"
+import { buildRoleCalendar, isMonthKey, monthKeyOf, shiftMonthKey, type DayRole } from "@/lib/staff-month"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { StatCard } from "@/components/stat-card"
 import { PagerLink } from "@/components/pager-link"
@@ -46,13 +46,14 @@ export default async function StaffMonthPage({
 }) {
   const { id } = await params
   const { month } = await searchParams
-  const monthKey = /^\d{4}-\d{2}-01$/.test(month ?? "")
-    ? month!
-    : monthKeyOf(todayInShopTz())
+  const monthKey = isMonthKey(month ?? "") ? month! : monthKeyOf(todayInShopTz())
 
   const supabase = await createClient()
   const me = await getMyProfile()
-  const isAdmin = me?.role === "admin"
+  // ด่านเดียวกับหน้าแม่ /team — ถ้าไม่กันตรงนี้ บัญชี role "staff" ในอนาคตจะเข้า
+  // ดูวันทำงานกับค่ามือรายคนได้ ทั้งที่เข้าหน้า /team ไม่ได้
+  if (!me || !["admin", "manager"].includes(me.role)) redirect("/")
+  const isAdmin = me.role === "admin"
 
   const { data: person } = await supabase
     .from("staff_members")
@@ -63,7 +64,11 @@ export default async function StaffMonthPage({
 
   const monthEnd = shiftMonthKey(monthKey, 1)
 
-  const [{ data: summaryRows }, { data: attendanceRows }, { data: dailyRows }] = await Promise.all([
+  const [
+    { data: summaryRows, error: summaryErr },
+    { data: attendanceRows, error: attErr },
+    { data: dailyRows },
+  ] = await Promise.all([
     isAdmin
       ? supabase.from("v_staff_month").select("*").eq("staff_id", id).eq("month", monthKey)
       : supabase.from("v_staff_month_days").select("*").eq("staff_id", id).eq("month", monthKey),
@@ -83,6 +88,9 @@ export default async function StaffMonthPage({
       : Promise.resolve({ data: [] as { work_date: string; sessions: number; total_income: number; status: string }[] }),
   ])
 
+  // อ่านไม่สำเร็จกับ "ไม่มีข้อมูล" ต้องไม่กลายเป็นข้อความเดียวกัน — ไม่งั้นหน้าจะบอกว่า
+  // คนนี้ไม่ได้มาทำงานทั้งเดือน ทั้งที่ความจริงคือคิวรีล้ม
+  const readError = summaryErr?.message ?? attErr?.message ?? null
   const summary = summaryRows?.[0]
   const mine = (attendanceRows ?? []).filter(
     (a) => a.staff_id === id || (person.therapist_id && a.therapist_id === person.therapist_id)
@@ -128,7 +136,13 @@ export default async function StaffMonthPage({
         </PagerLink>
       </div>
 
-      {!summary ? (
+      {readError ? (
+        <Card className="border-red-300 bg-red-50">
+          <CardContent className="py-8 text-center text-sm text-red-800">
+            อ่านข้อมูลไม่สำเร็จ ({readError}) — ยังสรุปรายได้เดือนนี้ไม่ได้ ลองรีเฟรชอีกครั้ง
+          </CardContent>
+        </Card>
+      ) : !summary ? (
         <Card>
           <CardContent className="py-8 text-center text-slate-500">
             ไม่มีข้อมูลเดือนนี้ — {person.name} ไม่ได้ลงเข้างานเลยในเดือน {monthLabel(monthKey)}
