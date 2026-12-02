@@ -18,7 +18,7 @@ import { getMyProfile } from "@/lib/auth"
  */
 export async function updateStaffMember(
   id: string,
-  input: { baseSalary: number; isActive: boolean }
+  input: { baseSalary: number; isActive: boolean; sharesPackagePool: boolean }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await getMyProfile()
   if (!me || me.role !== "admin") {
@@ -46,7 +46,7 @@ export async function updateStaffMember(
 
   const { data: updated, error } = await supabase
     .from("staff_members")
-    .update({ is_active: input.isActive })
+    .update({ is_active: input.isActive, shares_package_pool: input.sharesPackagePool })
     .eq("id", id)
     .select("id")
   if (error)
@@ -59,5 +59,7 @@ export async function updateStaffMember(
 
   revalidatePath("/team")
   revalidatePath("/commission") // ยอดคาดหวังงวดเงินเดือนเปลี่ยนตาม
+  revalidatePath("/packages") // ตัวหารของกองคอมเปลี่ยนเมื่อ "แบ่งคอม" เปลี่ยน
+  revalidatePath("/team/[id]", "page") // ส่วนแบ่งของทุกคนในกองขยับตามตัวหาร
   return { ok: true }
 }

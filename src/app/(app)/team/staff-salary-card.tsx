@@ -8,14 +8,33 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 
-type StaffRow = { id: string; name: string; role: string | null; base_salary: number; is_active: boolean }
+type StaffRow = {
+  id: string
+  name: string
+  role: string | null
+  base_salary: number
+  is_active: boolean
+  shares_package_pool: boolean
+}
 
-/** แก้เงินเดือนตั้งต้น + สถานะยังทำงาน — ยอดนี้ใช้เทียบตอนยืนยันการจ่ายเงินเดือนบนหน้าค่ามือ */
+/**
+ * แก้เงินเดือนตั้งต้น + สถานะยังทำงาน + ร่วมแบ่งคอมกองต้อนรับ
+ *
+ * ยอดเงินเดือนใช้เทียบตอนยืนยันการจ่ายเงินเดือนบนหน้าค่ามือ
+ * ส่วนช่อง "แบ่งคอม" คุมว่าใครเข้าสมการหารกองที่หน้าคอมแพ็กเกจ (ดู migration 20261201200000)
+ */
 export function StaffSalaryCard({ staff }: { staff: StaffRow[] }) {
   const [pending, startTransition] = useTransition()
   // ค่าที่กำลังแก้ค้างไว้ต่อคน — บันทึกทีละคน ไม่มีฟอร์มรวม
-  const [draft, setDraft] = useState<Record<string, { salary: string; active: boolean }>>(
-    Object.fromEntries(staff.map((s) => [s.id, { salary: String(s.base_salary), active: s.is_active }]))
+  const [draft, setDraft] = useState<
+    Record<string, { salary: string; active: boolean; pool: boolean }>
+  >(
+    Object.fromEntries(
+      staff.map((s) => [
+        s.id,
+        { salary: String(s.base_salary), active: s.is_active, pool: s.shares_package_pool },
+      ])
+    )
   )
 
   function save(id: string) {
@@ -24,6 +43,7 @@ export function StaffSalaryCard({ staff }: { staff: StaffRow[] }) {
       const result = await updateStaffMember(id, {
         baseSalary: Number(d.salary),
         isActive: d.active,
+        sharesPackagePool: d.pool,
       })
       if (result.ok) toast.success("บันทึกแล้ว")
       else toast.error(result.error)
@@ -37,7 +57,8 @@ export function StaffSalaryCard({ staff }: { staff: StaffRow[] }) {
           <p className="font-semibold">เงินเดือนตั้งต้นพนักงานประจำ</p>
           <p className="text-xs text-slate-500">
             ใช้เทียบตอนยืนยันการจ่ายเงินเดือนในหน้าค่ามือ · โบนัส/เงินพิเศษไม่ต้องใส่ตรงนี้
-            เขียนเป็นเหตุผลตอนติ๊กแทน · คนลาออกให้ปิด &quot;ยังทำงาน&quot; แล้วจะหลุดจากยอดคาดหวังเอง
+            เขียนเป็นเหตุผลตอนติ๊กแทน · คนลาออกให้ปิด &quot;ยังทำงาน&quot; แล้วจะหลุดจากยอดคาดหวังเอง ·
+            &quot;แบ่งคอม&quot; = ร่วมหารกองคอมแพ็กเกจฝั่งต้อนรับ (ปิดไว้สำหรับพาร์ทไทม์/แม่บ้าน/พ่อบ้าน)
           </p>
         </div>
         <ul className="space-y-2">
@@ -56,6 +77,11 @@ export function StaffSalaryCard({ staff }: { staff: StaffRow[] }) {
                 <input type="checkbox" checked={draft[s.id]?.active ?? true}
                   onChange={(e) => setDraft((d) => ({ ...d, [s.id]: { ...d[s.id], active: e.target.checked } }))} />
                 ยังทำงาน
+              </label>
+              <label className="flex items-center gap-1 text-sm">
+                <input type="checkbox" checked={draft[s.id]?.pool ?? true}
+                  onChange={(e) => setDraft((d) => ({ ...d, [s.id]: { ...d[s.id], pool: e.target.checked } }))} />
+                แบ่งคอม
               </label>
               <Button size="sm" variant="outline" disabled={pending} onClick={() => save(s.id)}>
                 บันทึก

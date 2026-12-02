@@ -1,9 +1,15 @@
 /**
- * ตรรกะคอมแพ็กเกจสมาชิกฝั่งหน้าจอ — จัดกลุ่มคนขายและเรียงตัวเลือกคนเชียร์
+ * ตรรกะคอมแพ็กเกจสมาชิกฝั่งหน้าจอ — จัดกลุ่มคนขาย เรียงตัวเลือกคนเชียร์ และเรียงส่วนแบ่งกอง
  *
- * ⚠️ ที่นี่ไม่มีอัตรา 3% และไม่มีการคูณเงินแม้แต่ที่เดียว — คอมคิดใน SQL
- * ที่ฟังก์ชัน package_commission ตัวเดียว (ดู migration 20261201120000)
- * ฝั่งนี้บวกเฉพาะยอดที่ view คิดมาแล้ว
+ * ⚠️ ที่นี่ไม่มีอัตรา 3% ไม่มีการคูณเงิน และไม่มีการหารกอง — คิดใน SQL ทั้งหมด
+ * (package_commission + v_package_pool_share · migration 20261201120000 และ 20261201200000)
+ * ฝั่งนี้บวก/เรียงเฉพาะยอดที่ view คิดมาแล้ว
+ *
+ * ⚠️ ตั้งแต่ 1 ธ.ค. 2569 กติกาเปลี่ยน: ฝั่งต้อนรับคอมเข้า "กองรวม" หารตามวันที่มาทำงาน
+ * ตัวเลข commission รายคนจาก v_package_commission_month จึงเป็น "ยอดที่คนนั้นเชียร์ขายได้"
+ * (ผลงาน) ไม่ใช่เงินที่เขาได้รับ · เงินที่ได้รับคือ share จาก v_package_pool_share
+ * ฝั่งหมอนวดยังเป็นรายคนเหมือนเดิม — ขายได้ใครได้คนนั้น
+ *
  * ดู docs/superpowers/specs/2026-11-30-package-commission-design.md
  */
 
@@ -31,6 +37,12 @@ export type SellerRow = {
   topups: number
   sold_amount: number
   commission: number
+  /**
+   * คอมของแถวนี้เข้ากองต้อนรับไหม — มาจาก view (package_topup_is_pooled)
+   * ห้ามคิดเองฝั่งนี้ · ไม่มีค่า/undefined ให้ถือว่า "เข้ากอง" คือโชว์เป็นผลงาน
+   * ไม่ใช่เงินที่ได้รับ (ผิดทางที่ปลอดภัยกว่า: ไม่มีทางอ้างว่าใครได้เงินที่ไม่ได้ได้)
+   */
+  goes_to_pool?: boolean | null
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -44,17 +56,22 @@ export function sellerLabel(kind: string): string {
 }
 
 /**
- * แยกคนขายเป็นหน้าบ้าน/หลังบ้าน เรียงคอมมากก่อน พร้อมยอดรวมของแต่ละฝั่ง
+ * แยกคนขายตาม "เงินก้อนนี้ไปไหน" ไม่ใช่ตามฝั่งคนขาย
  *
- * ฝั่งที่ไม่รู้จัก (ช่วงที่ DB ใหม่กว่า app) จะไม่เข้ากลุ่มไหนเลย — ตั้งใจให้เงียบ
- * แต่ไม่พัง · ยอดที่หายจากหน้าจอแบบนี้จะถูกด่านกระทบยอด
- * package_month_totals_mismatch จับได้ เพราะผลรวมรายคนจะไม่เท่ายอดของเดือน
+ * เคยแยกด้วย seller_kind ซึ่งเป็นบั๊ก (แก้ 2 ธ.ค. 2569): ใบที่พี่บูมขายได้ในวันที่
+ * ลงเป็นหมอ มี seller_kind = 'therapist' แต่คอมเข้ากองต้อนรับ ถ้าแยกด้วยฝั่งคนขาย
+ * เงินก้อนเดียวจะไปโชว์เป็น "เงินของหมอ" ด้วย ทั้งที่ถูกหารเข้ากองไปแล้ว = นับสองรอบ
+ *
+ * ฝั่งที่ไม่รู้จัก (ช่วงที่ DB ใหม่กว่า app) และแถวที่ยังไม่มีธง goes_to_pool
+ * จะถูกจัดเป็น "ผลงาน/เข้ากอง" — ไม่หล่นหายจากหน้าจอ และไม่อ้างว่าเป็นเงินของใคร
  */
 export function splitSellers(rows: SellerRow[]): {
-  reception: SellerRow[]
-  therapist: SellerRow[]
-  receptionTotal: number
-  therapistTotal: number
+  /** คอมเข้ากองต้อนรับ — ตัวเลขรายคนคือผลงาน ไม่ใช่เงินที่ได้รับ */
+  pooled: SellerRow[]
+  /** คอมเป็นของหมอคนนั้นจริง — ตัวเลขรายคนคือเงินที่ได้รับ */
+  therapistPaid: SellerRow[]
+  pooledTotal: number
+  therapistPaidTotal: number
 } {
   // Number() สำคัญ: Supabase ส่ง numeric มาเป็นสตริง บวกตรง ๆ จะได้การต่อสตริง
   const byCommission = (a: SellerRow, b: SellerRow) =>
@@ -62,13 +79,13 @@ export function splitSellers(rows: SellerRow[]): {
   const sum = (list: SellerRow[]) =>
     list.reduce((s, r) => s + Number(r.commission ?? 0), 0)
 
-  const reception = rows.filter((r) => r.seller_kind === "reception").sort(byCommission)
-  const therapist = rows.filter((r) => r.seller_kind === "therapist").sort(byCommission)
+  const pooled = rows.filter((r) => r.goes_to_pool !== false).sort(byCommission)
+  const therapistPaid = rows.filter((r) => r.goes_to_pool === false).sort(byCommission)
   return {
-    reception,
-    therapist,
-    receptionTotal: sum(reception),
-    therapistTotal: sum(therapist),
+    pooled,
+    therapistPaid,
+    pooledTotal: sum(pooled),
+    therapistPaidTotal: sum(therapistPaid),
   }
 }
 
@@ -174,4 +191,37 @@ export function setSellerError(code: string | undefined, message: string): strin
     return "ใบเดียวมีคนเชียร์ได้คนเดียว"
   }
   return message || "บันทึกคนเชียร์ขายไม่สำเร็จ"
+}
+
+/** แถวจาก view v_package_pool_share (numeric จาก Supabase มาเป็นสตริง) */
+export type PoolShareRow = {
+  staff_id: string
+  name: string | null
+  days: number
+  share: number
+}
+
+/**
+ * เรียงส่วนแบ่งกอง: มาทำงานมากก่อน เท่ากันเรียงตามชื่อ
+ *
+ * เรียง "วันมากก่อน" ไม่ใช่ "เงินมากก่อน" โดยเจตนา เพราะเงินมาจากวัน — ถ้าเรียงตามเงิน
+ * แล้ววันหนึ่งเศษปัดทำให้คนที่มาน้อยกว่าได้เงินมากกว่า 1 บาท ลำดับบนจอจะสลับ
+ * โดยที่ไม่มีใครเข้าใจว่าทำไม · ไม่แก้ array เดิม (หน้าจออ่าน props ตัวเดียวกันซ้ำได้)
+ */
+export function sortPoolShares(rows: PoolShareRow[]): PoolShareRow[] {
+  return [...rows].sort(
+    (a, b) =>
+      Number(b.days ?? 0) - Number(a.days ?? 0) ||
+      (a.name ?? "").localeCompare(b.name ?? "", "th")
+  )
+}
+
+/** ผลรวมส่วนแบ่งที่แจกไปแล้ว — Number() เสมอ เพราะ numeric ของ Supabase มาเป็นสตริง */
+export function poolShareTotal(rows: PoolShareRow[]): number {
+  return rows.reduce((s, r) => s + Number(r.share ?? 0), 0)
+}
+
+/** วันทำงานรวมของคนที่ร่วมแบ่ง = ตัวหารของเดือนนั้น */
+export function poolShareDays(rows: PoolShareRow[]): number {
+  return rows.reduce((s, r) => s + Number(r.days ?? 0), 0)
 }

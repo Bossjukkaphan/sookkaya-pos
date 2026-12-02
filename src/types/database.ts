@@ -21,6 +21,7 @@ export type Database = {
           full_name: string | null
           role: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -42,6 +43,7 @@ export type Database = {
           id: number
           role: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -62,6 +64,7 @@ export type Database = {
           created_at: string
           id: number
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -80,6 +83,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -102,6 +106,7 @@ export type Database = {
           therapist_id: string | null
           work_date: string
         }
+        ComputedFields: never
         Insert: {
           checked_in_at?: string
           checked_out_at?: string | null
@@ -144,6 +149,7 @@ export type Database = {
           id: string | null
           item: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           cost_type?: string | null
@@ -164,6 +170,7 @@ export type Database = {
           receipt_no: string | null
           sale_time: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string | null
           receipt_no?: string | null
@@ -182,6 +189,7 @@ export type Database = {
           material_cost: number | null
           name: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string | null
           material_cost?: number | null
@@ -202,6 +210,7 @@ export type Database = {
           room: string
           sort: number
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_active?: boolean
@@ -232,6 +241,7 @@ export type Database = {
           received_at: string
           received_date: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           bill_key: string
@@ -268,6 +278,7 @@ export type Database = {
           threshold: number
           topup_id: string
         }
+        ComputedFields: never
         Insert: {
           expiry_date: string
           sent_at?: string
@@ -316,6 +327,7 @@ export type Database = {
           note: string | null
           result: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -372,6 +384,7 @@ export type Database = {
           sent_at: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           job: string
           run_date: string
@@ -404,6 +417,7 @@ export type Database = {
           tags: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           acquisition_source?: string | null
           birthday?: string | null
@@ -445,6 +459,7 @@ export type Database = {
           category: string
           cost_type: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           cost_type: string
@@ -467,6 +482,7 @@ export type Database = {
           notes: string | null
           paid_by: string | null
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category: string
@@ -500,6 +516,7 @@ export type Database = {
           phone: string | null
           picture_url: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_id: string
@@ -553,6 +570,7 @@ export type Database = {
           last_seen_at: string
           note: string | null
         }
+        ComputedFields: never
         Insert: {
           group_id: string
           last_seen_at?: string
@@ -574,6 +592,7 @@ export type Database = {
           reason: string | null
           topup_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           delta: number
@@ -624,6 +643,7 @@ export type Database = {
           old_value: string | null
           topup_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           edited_by?: string | null
@@ -685,6 +705,7 @@ export type Database = {
           tier: string
           topup_date: string
         }
+        ComputedFields: never
         Insert: {
           bonus_added: number
           cash_received: number
@@ -780,6 +801,7 @@ export type Database = {
           status: string
           work_date: string
         }
+        ComputedFields: never
         Insert: {
           decided_at?: string | null
           decided_by?: string | null
@@ -830,6 +852,7 @@ export type Database = {
           recorded_amount: number
           variance_reason: string | null
         }
+        ComputedFields: never
         Insert: {
           computed_amount: number
           endorsed_at?: string | null
@@ -873,6 +896,7 @@ export type Database = {
           used_by: string | null
           used_sale_id: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -956,6 +980,7 @@ export type Database = {
           service_id: string | null
           sort: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -997,6 +1022,7 @@ export type Database = {
           sale_id: string | null
           topup_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1095,6 +1121,7 @@ export type Database = {
           id: string
           role: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -1118,6 +1145,7 @@ export type Database = {
           sample_text: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           promotion_id?: string | null
           raw_key: string
@@ -1156,6 +1184,7 @@ export type Database = {
           kind: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           discount_pct?: number | null
@@ -1185,6 +1214,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           auth: string
           created_at?: string
@@ -1236,6 +1266,7 @@ export type Database = {
           therapist_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bed_id?: string | null
           bed_id_2?: string | null
@@ -1363,6 +1394,7 @@ export type Database = {
           counter_date: string
           last_number: number
         }
+        ComputedFields: never
         Insert: {
           counter_date: string
           last_number?: number
@@ -1381,6 +1413,7 @@ export type Database = {
           sale_id: string
           topup_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -1464,6 +1497,7 @@ export type Database = {
           therapist_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bed_id?: string | null
           bill_id?: string | null
@@ -1604,6 +1638,7 @@ export type Database = {
           price_old: number | null
           splits_room: boolean
         }
+        ComputedFields: never
         Insert: {
           commission: number
           commission_old?: number | null
@@ -1637,6 +1672,7 @@ export type Database = {
           key: string
           value: string | null
         }
+        ComputedFields: never
         Insert: {
           key: string
           value?: string | null
@@ -1658,6 +1694,7 @@ export type Database = {
           therapist_id: string | null
           work_date: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1703,9 +1740,11 @@ export type Database = {
           is_part_time: boolean
           name: string
           role: string
+          shares_package_pool: boolean
           sort: number
           therapist_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1713,6 +1752,7 @@ export type Database = {
           is_part_time?: boolean
           name: string
           role: string
+          shares_package_pool?: boolean
           sort?: number
           therapist_id?: string | null
         }
@@ -1723,6 +1763,7 @@ export type Database = {
           is_part_time?: boolean
           name?: string
           role?: string
+          shares_package_pool?: boolean
           sort?: number
           therapist_id?: string | null
         }
@@ -1743,6 +1784,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           base_salary?: number
           staff_id: string
@@ -1779,6 +1821,7 @@ export type Database = {
           total_income: number | null
           work_date: string
         }
+        ComputedFields: never
         Insert: {
           guarantee_amount?: number
           id?: string
@@ -1822,6 +1865,7 @@ export type Database = {
           name: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1844,6 +1888,7 @@ export type Database = {
           note: string | null
           queue_date: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1878,6 +1923,7 @@ export type Database = {
           phone: string | null
           usable_balance: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_bill_due: {
@@ -1889,6 +1935,7 @@ export type Database = {
           paid_total: number | null
           sale_date: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_bill_payments: {
@@ -1898,6 +1945,7 @@ export type Database = {
           method: string | null
           received_date: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_commission_daily: {
@@ -1905,6 +1953,7 @@ export type Database = {
           commission: number | null
           work_date: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_customer_issues: {
@@ -1924,6 +1973,7 @@ export type Database = {
           phone: string | null
           visits: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_customer_ltv: {
@@ -1939,6 +1989,7 @@ export type Database = {
           phone: string | null
           visits: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_daily_summary: {
@@ -1951,6 +2002,7 @@ export type Database = {
           sessions: number | null
           volume: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_hourly_density: {
@@ -1960,6 +2012,7 @@ export type Database = {
           sessions: number | null
           weekday: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_monthly_member_activity: {
@@ -1970,6 +2023,7 @@ export type Database = {
           topup_in: number | null
           volume: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_monthly_pl: {
@@ -1991,6 +2045,7 @@ export type Database = {
           ytd_net_revenue: number | null
           ytd_profit_cash: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_overtime: {
@@ -2009,6 +2064,7 @@ export type Database = {
           status: string | null
           work_date: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "overtime_requests_staff_id_fkey"
@@ -2022,6 +2078,7 @@ export type Database = {
       v_package_commission_month: {
         Row: {
           commission: number | null
+          goes_to_pool: boolean | null
           month: string | null
           seller_id: string | null
           seller_kind: string | null
@@ -2029,18 +2086,55 @@ export type Database = {
           sold_amount: number | null
           topups: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_package_month_totals: {
         Row: {
           commission_pool: number | null
           month: string | null
+          pool_distributed: number | null
+          pool_undistributed: number | null
+          reception_pool: number | null
           sold_amount: number | null
+          therapist_commission: number | null
           topups: number | null
           unassigned_amount: number | null
           unassigned_commission: number | null
           unassigned_topups: number | null
         }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_package_pool_share: {
+        Row: {
+          days: number | null
+          month: string | null
+          name: string | null
+          pool: number | null
+          share: number | null
+          staff_id: string | null
+          total_days: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "attendance_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      v_package_reception_pool: {
+        Row: {
+          month: string | null
+          pool: number | null
+          sold_amount: number | null
+          topups: number | null
+        }
+        ComputedFields: never
         Relationships: []
       }
       v_package_topups: {
@@ -2050,6 +2144,7 @@ export type Database = {
           customer_id: string | null
           customer_name: string | null
           customer_nickname: string | null
+          goes_to_pool: boolean | null
           id: string | null
           month: string | null
           sold_by_staff_id: string | null
@@ -2057,6 +2152,7 @@ export type Database = {
           tier: string | null
           topup_date: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "member_topups_customer_id_fkey"
@@ -2107,6 +2203,7 @@ export type Database = {
           balance: number | null
           customer_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "point_transactions_customer_id_fkey"
@@ -2151,6 +2248,7 @@ export type Database = {
           revenue: number | null
           uses: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_promo_unmatched: {
@@ -2159,6 +2257,7 @@ export type Database = {
           sample_text: string | null
           uses: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_staff_month: {
@@ -2177,11 +2276,13 @@ export type Database = {
           reception_days: number | null
           role: string | null
           salary_deduction: number | null
+          shares_package_pool: boolean | null
           staff_id: string | null
           therapist_days: number | null
           therapist_id: string | null
           total_income: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "staff_members_therapist_id_fkey"
@@ -2202,10 +2303,12 @@ export type Database = {
           package_topups: number | null
           reception_days: number | null
           role: string | null
+          shares_package_pool: boolean | null
           staff_id: string | null
           therapist_days: number | null
           therapist_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "staff_members_therapist_id_fkey"
@@ -2230,6 +2333,7 @@ export type Database = {
           turn_away_count: number | null
           work_date: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_staffing_monthly: {
@@ -2245,6 +2349,7 @@ export type Database = {
           weekend_full_days: number | null
           weekend_full_pct: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       v_therapist_daily: {
@@ -2260,6 +2365,7 @@ export type Database = {
           total_income: number | null
           work_date: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "sales_therapist_id_fkey"
@@ -2289,6 +2395,7 @@ export type Database = {
           topup_id: string | null
           used_total: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "member_topups_customer_id_fkey"
@@ -2322,7 +2429,7 @@ export type Database = {
       }
     }
     Functions: {
-      app_role: { Args: never; Returns: string }
+      app_role: { Args: Record<PropertyKey, never>; Returns: string }
       assistant_sql: { Args: { query: string }; Returns: Json }
       boss_hub_rollup: { Args: { p_from: string; p_to: string }; Returns: Json }
       cron_secret_matches: { Args: { candidate: string }; Returns: boolean }
@@ -2343,6 +2450,10 @@ export type Database = {
       next_receipt_no: { Args: { p_date?: string }; Returns: string }
       ot_amount: { Args: { p_hours: number; p_rate: number }; Returns: number }
       package_commission: { Args: { p_cash: number }; Returns: number }
+      package_topup_is_pooled: {
+        Args: { p_sold_by_therapist_id: string }
+        Returns: boolean
+      }
       promo_key: { Args: { txt: string }; Returns: string }
       setting_numeric: {
         Args: { p_default: number; p_key: string }

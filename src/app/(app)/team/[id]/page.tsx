@@ -33,9 +33,13 @@ const ROLE_STYLE: Record<DayRole, { box: string; label: string }> = {
  * เลือกได้ทีละ "เดือนเต็ม" เท่านั้น ต่างจากหน้า /team ที่เลือกช่วงวันได้ — ตั้งใจให้ต่าง
  * เพราะเงินเดือนเป็นก้อนรายเดือน ถ้าเลือกครึ่งเดือนตัวเลขเงินเดือนจะไม่มีความหมาย
  *
- * แหล่งข้อมูลขึ้นกับสิทธิ์: admin อ่าน v_staff_month (มีเงินเดือน)
- * ที่เหลืออ่าน v_staff_month_days (วันทำงาน + ค่ามือ ไม่มีเงินเดือน)
- * RLS ของ staff_pay เป็นตัวกันจริง ตรงนี้แค่เลือกแหล่งให้ตรงกับสิ่งที่อ่านได้
+ * เปิดถึงผู้จัดการ (admin + manager) — 1 ธ.ค. 2569 เจ้าของร้านเปิดให้ทีมต้อนรับ
+ * เห็นผลตอบแทนซึ่งกันและกัน เพราะสองคนที่เหลือรู้เงินเดือนกันอยู่แล้ว และต้องทำ
+ * เงินเดือนให้ทุกคนของร้านเอง (เคยล็อกเฉพาะ admin อยู่ครึ่งวัน แล้วถูกสั่งเปิดคืน)
+ * การ "ตั้ง" เงินเดือนยังเป็นของเจ้าของร้านคนเดียว — ดู policy staff_pay_update
+ *
+ * อ่าน v_staff_month ตัวเดียว · RLS ของ staff_pay (select: admin + manager)
+ * เป็นด่านจริง ถ้าวันหนึ่งปิดสิทธิ์กลับ หน้านี้จะไม่มีตัวเลขเงินให้โชว์เอง
  */
 export default async function StaffMonthPage({
   params,
@@ -50,10 +54,8 @@ export default async function StaffMonthPage({
 
   const supabase = await createClient()
   const me = await getMyProfile()
-  // ด่านเดียวกับหน้าแม่ /team — ถ้าไม่กันตรงนี้ บัญชี role "staff" ในอนาคตจะเข้า
-  // ดูวันทำงานกับค่ามือรายคนได้ ทั้งที่เข้าหน้า /team ไม่ได้
+  // ด่านเดียวกับหน้าแม่ /team — บัญชี role "staff" ในอนาคตต้องเข้าไม่ได้
   if (!me || !["admin", "manager"].includes(me.role)) redirect("/")
-  const isAdmin = me.role === "admin"
 
   const { data: person } = await supabase
     .from("staff_members")
@@ -69,9 +71,7 @@ export default async function StaffMonthPage({
     { data: attendanceRows, error: attErr },
     { data: dailyRows },
   ] = await Promise.all([
-    isAdmin
-      ? supabase.from("v_staff_month").select("*").eq("staff_id", id).eq("month", monthKey)
-      : supabase.from("v_staff_month_days").select("*").eq("staff_id", id).eq("month", monthKey),
+    supabase.from("v_staff_month").select("*").eq("staff_id", id).eq("month", monthKey),
     supabase
       .from("attendance")
       .select("work_date, therapist_id, staff_id")
@@ -108,15 +108,18 @@ export default async function StaffMonthPage({
   const receptionDays = Number(summary?.reception_days ?? 0)
   const commission = Number(summary?.commission ?? 0)
   const guaranteeDays = Number(summary?.guarantee_days ?? 0)
-  // จำนวนวัน OT อยู่ใน view ทั้งสองชั้น (ไม่ใช่ยอดเงิน) — ผู้จัดการจึงเห็นด้วย
   const otDays = Number(summary?.ot_days ?? 0)
-  // จำนวนใบที่เชียร์ขายได้อยู่ใน view ทั้งสองชั้น (ไม่ใช่ยอดเงิน) — ผู้จัดการเห็นด้วย
   const packageTopups = Number(summary?.package_topups ?? 0)
-  // คอลัมน์เงินเดือนมีเฉพาะใน v_staff_month — ผู้จัดการอ่าน view อีกตัวจึงไม่มีช่องเหล่านี้
-  const pay = isAdmin && summary && "base_salary" in summary ? summary : null
+  // v_staff_month inner join staff_pay — ถ้า RLS ไม่ให้อ่าน จะไม่มีแถวเลย
+  // (กันสองชั้น: ด่าน role ข้างบน + RLS) จึงต้องรับมือกรณีไม่มีแถวได้เสมอ
+  const pay = summary && "base_salary" in summary ? summary : null
   const baseSalary = Number(pay?.base_salary ?? 0)
   const otAmount = Number(pay?.ot_amount ?? 0)
   const packageCommission = Number(pay?.package_commission ?? 0)
+  // คนที่ปิดธง "แบ่งคอม" (พาร์ทไทม์/แม่บ้าน/พ่อบ้าน) ได้ส่วนแบ่ง 0 เสมอ — ต้องบอกว่า
+  // "ไม่ร่วมแบ่ง" ไม่ใช่โชว์ 0 ฿ ข้างจำนวนวันเข้างาน ซึ่งอ่านเหมือนระบบคิดเงินพลาด
+  const sharesPool =
+    summary && "shares_package_pool" in summary ? summary.shares_package_pool !== false : true
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -156,7 +159,7 @@ export default async function StaffMonthPage({
         </Card>
       ) : (
         <>
-          {/* 5 การ์ด (6 เมื่อเป็นเจ้าของร้าน) — 3 คอลัมน์ลงตัวกว่าการเรียงเป็นแถวเดียว */}
+          {/* 6 การ์ด — 3 คอลัมน์ลงตัวกว่าการเรียงเป็นแถวเดียว */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatCard label="วันหมอ" value={`${therapistDays} วัน`} tone="good" />
             <StatCard label="วันรีเซป" value={`${receptionDays} วัน`} />
@@ -171,13 +174,11 @@ export default async function StaffMonthPage({
               value={`${formatBaht(commission)} ฿`}
               hint={guaranteeDays > 0 ? `ใช้ประกัน 500 ไป ${guaranteeDays} วัน` : undefined}
             />
-            {isAdmin && (
-              <StatCard
-                label="รวมรับจริงเดือนนี้"
-                value={`${formatBaht(Number(pay?.total_income ?? commission))} ฿`}
-                tone="good"
-              />
-            )}
+            <StatCard
+              label="รวมรับจริงเดือนนี้"
+              value={`${formatBaht(Number(pay?.total_income ?? commission))} ฿`}
+              tone="good"
+            />
           </div>
 
           <Card>
@@ -203,58 +204,61 @@ export default async function StaffMonthPage({
             </CardContent>
           </Card>
 
-          {isAdmin && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base">💵 เงินเดือน</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                {baseSalary === 0 ? (
-                  <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-800">
-                    ยังไม่ได้ตั้งเงินเดือนของคนนี้ ตัวเลขเงินเดือนจึงเป็น 0 —
-                    ตั้งได้ที่การ์ด &quot;เงินเดือนตั้งต้นพนักงานประจำ&quot; ในหน้าทีมงาน
-                  </p>
-                ) : (
-                  <p className="text-slate-600">
-                    เงินเดือนตั้งต้น {formatBaht(baseSalary)} ฿ · หารวันละ{" "}
-                    {formatBaht(Number(pay?.daily_rate ?? 0))} ฿ (เงินเดือน ÷ 30 ทุกเดือน)
-                  </p>
-                )}
-                <ul className="space-y-1">
-                  <li className="flex justify-between">
-                    <span>เงินเดือนตั้งต้น</span>
-                    <span>{formatBaht(baseSalary)} ฿</span>
-                  </li>
-                  <li className="flex justify-between text-red-700">
-                    <span>
-                      หักวันที่ไปเป็นหมอ ({formatBaht(Number(pay?.daily_rate ?? 0))} × {therapistDays} วัน)
-                    </span>
-                    <span>−{formatBaht(Number(pay?.salary_deduction ?? 0))} ฿</span>
-                  </li>
-                  <li className="flex justify-between border-t pt-1 font-semibold">
-                    <span>เงินเดือนหลังหัก</span>
-                    <span>{formatBaht(Number(pay?.net_salary ?? 0))} ฿</span>
-                  </li>
-                  <li className="flex justify-between">
-                    <span>ค่ามือหมอ</span>
-                    <span>{formatBaht(commission)} ฿</span>
-                  </li>
-                  <li className="flex justify-between">
-                    <span>OT ที่อนุมัติแล้ว ({otDays} วัน)</span>
-                    <span>{formatBaht(otAmount)} ฿</span>
-                  </li>
-                  <li className="flex justify-between">
-                    <span>คอมเชียร์แพ็กเกจ 3% ({packageTopups} ใบ)</span>
-                    <span>{formatBaht(packageCommission)} ฿</span>
-                  </li>
-                  <li className="flex justify-between border-t pt-1 text-base font-bold">
-                    <span>รวมรับจริงเดือนนี้</span>
-                    <span>{formatBaht(Number(pay?.total_income ?? 0))} ฿</span>
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
-          )}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">💵 เงินเดือน</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {baseSalary === 0 ? (
+                <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-800">
+                  ยังไม่ได้ตั้งเงินเดือนของคนนี้ ตัวเลขเงินเดือนจึงเป็น 0 —
+                  ตั้งได้ที่การ์ด &quot;เงินเดือนตั้งต้นพนักงานประจำ&quot; ในหน้าทีมงาน
+                </p>
+              ) : (
+                <p className="text-slate-600">
+                  เงินเดือนตั้งต้น {formatBaht(baseSalary)} ฿ · หารวันละ{" "}
+                  {formatBaht(Number(pay?.daily_rate ?? 0))} ฿ (เงินเดือน ÷ 30 ทุกเดือน)
+                </p>
+              )}
+              <ul className="space-y-1">
+                <li className="flex justify-between">
+                  <span>เงินเดือนตั้งต้น</span>
+                  <span>{formatBaht(baseSalary)} ฿</span>
+                </li>
+                <li className="flex justify-between text-red-700">
+                  <span>
+                    หักวันที่ไปเป็นหมอ ({formatBaht(Number(pay?.daily_rate ?? 0))} × {therapistDays} วัน)
+                  </span>
+                  <span>−{formatBaht(Number(pay?.salary_deduction ?? 0))} ฿</span>
+                </li>
+                <li className="flex justify-between border-t pt-1 font-semibold">
+                  <span>เงินเดือนหลังหัก</span>
+                  <span>{formatBaht(Number(pay?.net_salary ?? 0))} ฿</span>
+                </li>
+                <li className="flex justify-between">
+                  <span>ค่ามือหมอ</span>
+                  <span>{formatBaht(commission)} ฿</span>
+                </li>
+                <li className="flex justify-between">
+                  <span>OT ที่อนุมัติแล้ว ({otDays} วัน)</span>
+                  <span>{formatBaht(otAmount)} ฿</span>
+                </li>
+                {/* กองรวม ไม่ใช่ 3% ของยอดที่ตัวเองขาย — ป้ายต้องบอกให้ชัด ไม่งั้น
+                    คนอ่านจะหารกลับเป็นยอดขายของตัวเองแล้วไม่ตรงกับอะไรเลย */}
+                <li className="flex justify-between">
+                  <span>
+                    ส่วนแบ่งคอมกองต้อนรับ{" "}
+                    {sharesPool ? `(เข้างาน ${receptionDays} วัน)` : "(ไม่ร่วมแบ่งกอง)"}
+                  </span>
+                  <span>{formatBaht(packageCommission)} ฿</span>
+                </li>
+                <li className="flex justify-between border-t pt-1 text-base font-bold">
+                  <span>รวมรับจริงเดือนนี้</span>
+                  <span>{formatBaht(Number(pay?.total_income ?? 0))} ฿</span>
+                </li>
+              </ul>
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader className="pb-2">

@@ -7,8 +7,12 @@ import { formatThaiDate, todayInShopTz } from "@/lib/datetime"
 import { formatBaht } from "@/lib/constants"
 import { isMonthKey, monthKeyOf, shiftMonthKey } from "@/lib/staff-month"
 import {
+  poolShareDays,
+  poolShareTotal,
   sellerOptions,
+  sortPoolShares,
   splitSellers,
+  type PoolShareRow,
   type SellerRow,
 } from "@/lib/package-commission"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -30,11 +34,19 @@ function monthLabel(monthKey: string) {
 /**
  * หน้าตรวจสอบยอดแพ็กเกจสมาชิกและคอม 3% รายเดือน
  *
- * ตัวเลขเงินทุกตัวมาจาก view ที่คิดด้วยฟังก์ชัน package_commission แล้ว
- * หน้านี้แค่บวกยอดที่ view ส่งมา ไม่คิด % เอง (อัตราอยู่ใน SQL ที่เดียว)
+ * ตัวเลขเงินทุกตัวมาจาก view ที่คิดมาแล้ว หน้านี้แค่บวก/เรียง ไม่คิด % และไม่หารกองเอง
+ * (อัตรา 3% อยู่ใน package_commission · การหารกองอยู่ใน v_package_pool_share)
  *
- * "ยังไม่ระบุคนเชียร์" ต้องเด่นบนหน้าจอ ไม่ใช่ซ่อน — ของเก่า 154 ใบไม่มีใครระบุไว้
- * และเจ้าของร้านต้องเห็นว่ามีคอมค้างไม่ได้จ่ายให้ใครเท่าไร
+ * ⚠️ สองกติกาคนละแบบ และหน้าจอต้องไม่ทำให้สับสน:
+ *  • เข้ากองต้อนรับ — คอมรวมเป็นกองเดียว หารตามวันที่มาทำงาน · ตัวเลขรายคนในตาราง
+ *    "ใครเชียร์ขายได้" คือผลงาน ไม่ใช่เงินที่ได้รับ
+ *  • คอมของหมอนวด — ขายได้ใครได้คนนั้น ตัวเลขรายคนคือเงินจริง
+ *
+ * เส้นแบ่งคือธง goes_to_pool จาก view ไม่ใช่ฝั่งคนขาย — ใบที่พี่บูมขายได้ในวันที่
+ * ลงเป็นหมอ ฝั่งคนขายเป็น "หมอ" แต่คอมเข้ากองต้อนรับ (ดู package_topup_is_pooled)
+ *
+ * "ยังไม่ระบุคนเชียร์" ยังต้องเห็น แต่ไม่ใช่เงินค้างจ่ายแล้ว — คอมของใบนั้นเข้ากอง
+ * ไปตั้งแต่ต้น การกรอกคนเชียร์เหลือคุณค่าเดียวคือดูผลงานว่าใครขายได้
  */
 export default async function PackagesPage({
   searchParams,
@@ -52,6 +64,7 @@ export default async function PackagesPage({
   const [
     { data: sellerRows, error: sellerErr },
     { data: totalsRows, error: totalsErr },
+    { data: shareRows, error: shareErr },
     { data: topups, error: topupErr },
     { data: staff, error: staffErr },
     { data: therapists, error: therapistErr },
@@ -66,11 +79,16 @@ export default async function PackagesPage({
       .select("*")
       .eq("month", monthKey)
       .maybeSingle(),
+    // ส่วนแบ่งกองของแต่ละคน — เงินที่ฝั่งต้อนรับได้รับจริง
+    supabase
+      .from("v_package_pool_share")
+      .select("staff_id, name, days, share")
+      .eq("month", monthKey),
     // อ่านจาก view ที่คิดคอมรายใบมาแล้ว — หน้านี้ไม่คิด % เอง
     supabase
       .from("v_package_topups")
       .select(
-        "id, topup_date, tier, cash_received, commission, customer_id, customer_name, customer_nickname, sold_by_staff_id, sold_by_therapist_id"
+        "id, topup_date, tier, cash_received, commission, customer_id, customer_name, customer_nickname, sold_by_staff_id, sold_by_therapist_id, goes_to_pool"
       )
       .gte("topup_date", monthKey)
       .lt("topup_date", monthEnd)
@@ -78,7 +96,11 @@ export default async function PackagesPage({
     // ไม่กรอง is_active/status โดยเจตนา — ใบเก่าของเดือนก่อน ๆ คนที่เชียร์ขายจริง
     // อาจลาออกไปแล้ว ถ้าตัดเขาออกจากลิสต์ เจ้าของร้านจะเหลือแค่ "ปล่อยว่างตลอดไป"
     // หรือ "กดชื่อคนที่ยังอยู่" ซึ่งคือคอมผิดคน (126 จาก 154 ใบอยู่ในเดือนที่มีคนออกไปแล้ว)
-    supabase.from("staff_members").select("id, name, is_active").order("sort").order("name"),
+    supabase
+      .from("staff_members")
+      .select("id, name, is_active")
+      .order("sort")
+      .order("name"),
     supabase.from("therapists").select("id, name, status").order("name"),
     // อ่านการเข้างานของเดือนครั้งเดียวแล้วแจกให้แต่ละแถว — ไม่ยิงต่อแถว
     supabase
@@ -88,7 +110,8 @@ export default async function PackagesPage({
       .lt("work_date", monthEnd),
   ])
 
-  const readError = sellerErr?.message ?? totalsErr?.message ?? topupErr?.message ?? null
+  const readError =
+    sellerErr?.message ?? totalsErr?.message ?? shareErr?.message ?? topupErr?.message ?? null
   // ลิสต์คนเชียร์อ่านไม่ได้ = ช่องเลือกจะว่างเปล่าทั้งหน้า ต้องบอก ไม่ใช่ปล่อยให้ดูเหมือน
   // "ไม่มีใครให้เลือก" (กับดักเดียวกับที่หน้า /team/[id] เขียนคอมเมนต์เตือนไว้)
   const pickerError = staffErr?.message ?? therapistErr?.message ?? attErr?.message ?? null
@@ -101,11 +124,16 @@ export default async function PackagesPage({
   })) as SellerRow[]
   const split = splitSellers(sellers)
 
+  const shares = sortPoolShares((shareRows ?? []) as PoolShareRow[])
+  const sharedTotal = poolShareTotal(shares)
+  const sharedDays = poolShareDays(shares)
+
   const soldAmount = Number(totalsRows?.sold_amount ?? 0)
   const pool = Number(totalsRows?.commission_pool ?? 0)
+  const receptionPool = Number(totalsRows?.reception_pool ?? 0)
+  const therapistCommission = Number(totalsRows?.therapist_commission ?? 0)
+  const undistributed = Number(totalsRows?.pool_undistributed ?? 0)
   const unassignedTopups = Number(totalsRows?.unassigned_topups ?? 0)
-  const unassignedCommission = Number(totalsRows?.unassigned_commission ?? 0)
-  const assigned = split.receptionTotal + split.therapistTotal
 
   // id คนที่เข้างาน แยกตามวัน — ใช้ดันตัวเลือกคนเชียร์ของวันนั้นขึ้นหัวลิสต์
   const workedStaffByDate = new Map<string, string[]>()
@@ -125,13 +153,26 @@ export default async function PackagesPage({
     }
   }
 
-  function sellerTable(title: string, rows: SellerRow[], total: number) {
+  /**
+   * ตารางรายคนจาก v_package_commission_month
+   *
+   * isPay แยกสองความหมายที่ตัวเลขหน้าตาเหมือนกันเป๊ะ: ไม่เข้ากอง = เงินที่ได้รับ (เขียว)
+   * เข้ากอง = ยอดที่เชียร์ขายได้ (เทา) · ถ้าใช้สีเดียวกัน คนอ่านจะเอาเลขฝั่งที่เข้ากอง
+   * ไปเทียบกับเงินที่โอนให้แล้วไม่ตรง ทั้งที่ระบบถูก
+   */
+  function sellerTable(title: string, rows: SellerRow[], total: number, isPay: boolean) {
     return (
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">
             {title} — {formatBaht(total)} ฿
           </CardTitle>
+          {!isPay && (
+            <p className="text-xs text-slate-500">
+              ตัวเลขนี้คือ 3% ของยอดที่คนนั้นเชียร์ขายได้ ไม่ใช่เงินที่เขาได้รับ —
+              เงินที่ได้รับดูที่การ์ด &quot;เงินที่ทีมต้อนรับได้รับ&quot; ข้างบน
+            </p>
+          )}
         </CardHeader>
         <CardContent className="px-0">
           {rows.length === 0 ? (
@@ -151,7 +192,11 @@ export default async function PackagesPage({
                       {Number(r.topups)} ใบ · ขาย {formatBaht(Number(r.sold_amount))} ฿
                     </span>
                   </span>
-                  <span className="shrink-0 font-semibold text-emerald-700">
+                  <span
+                    className={`shrink-0 font-semibold ${
+                      isPay ? "text-emerald-700" : "text-slate-600"
+                    }`}
+                  >
                     {formatBaht(Number(r.commission))} ฿
                   </span>
                 </li>
@@ -169,7 +214,8 @@ export default async function PackagesPage({
         <div>
           <h1 className="text-xl font-bold">คอมแพ็กเกจสมาชิก 3% 🎁</h1>
           <p className="text-sm text-slate-600">
-            3% ของเงินสดที่ลูกค้าจ่ายจริง · ขายก่อนนวด = หน้าบ้าน · ขายหลังนวด = หมอคนนั้น
+            3% ของเงินสดที่ลูกค้าจ่ายจริง · ฝั่งต้อนรับเข้ากองรวมหารตามวันทำงาน ·
+            หมอนวดขายได้ใครได้คนนั้น
           </p>
         </div>
         <Link href="/members" className="rounded-full border px-4 py-2 text-sm">
@@ -198,14 +244,29 @@ export default async function PackagesPage({
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatCard label="ยอดสมาชิกเดือนนี้" value={`${formatBaht(soldAmount)} ฿`} />
             <StatCard label="คอม 3% ทั้งก้อน" value={`${formatBaht(pool)} ฿`} tone="good" />
-            <StatCard label="ระบุคนเชียร์แล้ว" value={`${formatBaht(assigned)} ฿`} />
             <StatCard
-              label="ยังไม่ระบุคนเชียร์"
-              value={`${formatBaht(unassignedCommission)} ฿`}
-              hint={unassignedTopups > 0 ? `${unassignedTopups} ใบ` : undefined}
-              tone={unassignedTopups > 0 ? "warn" : undefined}
+              label="กองต้อนรับ"
+              value={`${formatBaht(receptionPool)} ฿`}
+              hint={sharedDays > 0 ? `หาร ${shares.length} คน · ${sharedDays} วัน` : undefined}
+            />
+            <StatCard
+              label="คอมฝั่งหมอนวด"
+              value={`${formatBaht(therapistCommission)} ฿`}
+              hint="ขายได้ใครได้คนนั้น"
             />
           </div>
+
+          {/* กองที่ยังไม่มีใครรับ = เดือนนั้นไม่มีใครในทีมต้อนรับติ๊กเข้างานเลย
+              ต้องเด่น ไม่ใช่หาย เพราะเป็นเงินที่ร้านยังไม่ได้จ่ายให้ใคร */}
+          {undistributed > 0 && (
+            <Card className="border-amber-300 bg-amber-50">
+              <CardContent className="py-3 text-sm text-amber-900">
+                กองต้อนรับ {formatBaht(undistributed)} ฿ ของเดือนนี้ยังไม่มีใครรับ —
+                เดือนนี้ไม่มีคนในทีมต้อนรับที่ติ๊กเข้างานไว้เลย ถ้ามีคนทำงานจริง
+                ให้ไปติ๊กเข้างานย้อนหลังที่หน้า เข้างาน แล้วยอดจะหารเองทันที
+              </CardContent>
+            </Card>
+          )}
 
           {pickerError && (
             <Card className="border-amber-300 bg-amber-50">
@@ -216,8 +277,60 @@ export default async function PackagesPage({
             </Card>
           )}
 
-          {sellerTable("🙋 หน้าบ้าน (พนักงานต้อนรับ)", split.reception, split.receptionTotal)}
-          {sellerTable("💆 หลังบ้าน (หมอนวด)", split.therapist, split.therapistTotal)}
+          <Card className="border-emerald-200">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">
+                👥 เงินที่ทีมต้อนรับได้รับ — {formatBaht(sharedTotal)} ฿
+              </CardTitle>
+              <p className="text-xs text-slate-500">
+                หารกองตามจำนวนวันที่มาทำงานในเดือนนี้ ไม่ว่าใครขาย · เศษบาทไปที่คนที่มา
+                ทำงานมากที่สุด · คนพาร์ทไทม์และคนที่ไม่ได้ยืนเคาน์เตอร์ไม่ร่วมแบ่ง
+              </p>
+            </CardHeader>
+            <CardContent className="px-0">
+              {shares.length === 0 ? (
+                <p className="px-4 py-3 text-sm text-slate-500 sm:px-6">
+                  เดือนนี้ยังไม่มีใครในทีมต้อนรับที่ติ๊กเข้างานไว้ จึงยังหารกองไม่ได้
+                </p>
+              ) : (
+                <ul className="divide-y text-sm">
+                  {shares.map((r) => (
+                    <li
+                      key={r.staff_id}
+                      className="flex items-center justify-between gap-2 px-4 py-2 sm:px-6"
+                    >
+                      <span className="min-w-0 truncate font-medium">
+                        {r.name?.trim() || "(ไม่ทราบชื่อ)"}
+                        <span className="ml-2 font-normal text-slate-500">
+                          เข้างาน {Number(r.days)} วัน
+                          {sharedDays > 0 && ` จาก ${sharedDays} วัน`}
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-semibold text-emerald-700">
+                        {formatBaht(Number(r.share))} ฿
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* แยกตาม "เงินก้อนนี้ไปไหน" ไม่ใช่ฝั่งคนขาย — ใบที่พี่บูมขายวันลงเป็นหมอ
+              เข้ากองต้อนรับ จึงต้องอยู่ตารางผลงาน ไม่ใช่ตารางเงินของหมอ
+              (ถ้าแยกด้วยฝั่งคนขาย เงินก้อนเดียวจะโชว์สองที่) */}
+          {sellerTable(
+            "🙋 ผลงาน: ใครเชียร์ขายได้ (คอมเข้ากองต้อนรับ)",
+            split.pooled,
+            split.pooledTotal,
+            false
+          )}
+          {sellerTable(
+            "💆 เงินของหมอนวด (ขายได้ใครได้คนนั้น)",
+            split.therapistPaid,
+            split.therapistPaidTotal,
+            true
+          )}
 
           <Card>
             <CardHeader className="pb-2">
@@ -256,7 +369,8 @@ export default async function PackagesPage({
                           </p>
                           <p className="text-xs text-slate-500">
                             {formatThaiDate(t.topup_date!)} · เงินสด{" "}
-                            {formatBaht(Number(t.cash_received ?? 0))} ฿ · คอม{" "}
+                            {formatBaht(Number(t.cash_received ?? 0))} ฿ ·{" "}
+                            {t.goes_to_pool === false ? "คอมหมอ" : "เข้ากอง"}{" "}
                             <span className="font-medium text-emerald-700">
                               {formatBaht(Number(t.commission ?? 0))} ฿
                             </span>
@@ -294,8 +408,10 @@ export default async function PackagesPage({
           </Card>
 
           <p className="px-1 text-xs text-slate-500">
-            คอมก้อนนี้ยังไม่ถูกรวมเข้ากล่องยืนยันการจ่ายเงินเดือน เพราะยังไม่ได้ตกลงว่าจ่าย
-            ไปกับงวดไหน (ของหมอน่าจะไปกับค่ามือ) — บอกผมได้แล้วผมต่อให้
+            กองต้อนรับจ่ายสิ้นเดือนพร้อมเงินเดือน และรวมอยู่ในยอด &quot;ระบบคำนวณ&quot;
+            ของงวดเงินเดือนที่หน้าค่ามือแล้ว · คอมฝั่งหมอนวดยังไม่มีช่องจ่ายในระบบงวด
+            {unassignedTopups > 0 &&
+              ` · เดือนนี้มี ${unassignedTopups} ใบที่ยังไม่ได้ระบุคนเชียร์ — ไม่กระทบเงินที่จ่าย เพราะคอมเข้ากองแล้ว แต่กรอกไว้จะเห็นผลงานรายคน`}
           </p>
         </>
       )}

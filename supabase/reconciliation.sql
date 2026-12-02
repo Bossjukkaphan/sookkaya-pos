@@ -77,16 +77,37 @@ with expected(check_name, expected_value) as (values
   -- ใบเดียวมีคนเชียร์ได้คนเดียว ไม่งั้นคอมถูกจ่ายสองรอบจากใบเดียวกัน
   -- (ด่านเฝ้า constraint member_topups_one_seller เหมือน ot_before_start_date)
   ('topup_seller_both_sides', 0),
-  -- คอมรายคนใน view ต้องตรงกับ 3% ที่คิดสดจากตารางดิบ
+  -- ยอด "ที่แต่ละคนเชียร์ขายได้" ใน view ต้องตรงกับ 3% ที่คิดสดจากตารางดิบ
   -- (คิดด้วยเลขคณิตตรง ๆ ที่นี่ ไม่เรียก package_commission ที่ view ใช้)
+  -- ⚠️ ตั้งแต่ 1 ธ.ค. 2569 ตัวเลขนี้คือ "ผลงานใครขายได้" ไม่ใช่เงินที่ฝั่งต้อนรับได้รับ
+  -- เงินของฝั่งต้อนรับคือส่วนแบ่งกอง (ดู package_pool_* ข้างล่าง)
   ('package_commission_view_mismatch', 0),
   -- ด่านสำคัญสุดของเรื่องนี้: ผลรวมคอมรายคน + ส่วนที่ยังไม่ระบุคนเชียร์
   -- ต้องเท่ากับคอมทั้งก้อนของเดือนเสมอ — จับ "เงินหายระหว่างทาง" ทุกแบบ
   -- (คนขายหล่นจาก join, เดือนเพี้ยน, ใบที่ปิด is_active ไปแล้วถูกนับไม่เท่ากันสองฝั่ง)
   ('package_month_totals_mismatch', 0),
-  -- คอมที่ v_staff_month บวกให้แต่ละคน ต้องตรงกับที่นับใหม่จากตารางดิบ
-  -- รวมทั้งสองฝั่งของคนที่เป็นสองบทบาท (บูม) และต้องไม่นับใบเดียวซ้ำ
+  -- ── กองคอมฝั่งต้อนรับ หารตามวันทำงาน (ดู migration 20261201200000) ──
+  -- ฐานของกอง: 3% ของทุกใบที่ไม่ใช่ของหมอล้วน ๆ คิดสดที่นี่ ไม่เรียก
+  -- package_topup_is_pooled/package_commission ที่ view ใช้
+  ('package_pool_base_mismatch', 0),
+  -- หารแล้วต้องไม่มีเงินหาย: ผลรวมส่วนแบ่งของเดือน = กองของเดือนพอดีทุกบาท
+  -- (เดือนที่ไม่มีใครเข้าข่ายจะไม่มีแถว ยอดนั้นไปโผล่เป็น pool_undistributed)
+  ('package_pool_not_fully_split', 0),
+  -- สัดส่วนต้องถูก: ส่วนแบ่งของแต่ละคนต้องห่างจาก กอง × วันตัวเอง ÷ วันรวม ไม่เกิน 1 บาท
+  -- (ตรวจ "สัดส่วน" ไม่ใช่ลอกสูตร floor+เศษมาเทียบกับตัวเอง ซึ่งจับอะไรไม่ได้เลย)
+  ('package_pool_share_out_of_proportion', 0),
+  -- ต้องไม่มีใครที่ไม่เข้าข่ายหลุดเข้ามาแบ่ง และวันที่ใช้หารต้องเป็นวันเข้างานจริง
+  ('package_pool_member_not_eligible', 0),
+  -- คอมที่ v_staff_month บวกให้แต่ละคน ต้องเท่ากับส่วนแบ่งกองของคนนั้นเดือนนั้น
+  -- (ตั้งแต่ 1 ธ.ค. 2569 ไม่ใช่ 3% ของยอดที่ตัวเองขายแล้ว)
   ('package_commission_in_staff_view_mismatch', 0),
+  -- ธง "ใบนี้/คนนี้เข้ากองไหม" ที่ view ตอบ ต้องตรงกับกติกาที่เขียนสดที่นี่
+  -- (ธงนี้คือเส้นแบ่ง "ผลงาน (เทา)" กับ "เงินที่ได้รับ (เขียว)" บนหน้าคอมแพ็กเกจ
+  --  ถ้าธงเพี้ยน หน้าจอจะอ้างว่าหมอได้เงินที่ถูกหารเข้ากองไปแล้ว = นับสองรอบ)
+  ('package_pool_flag_mismatch', 0),
+  -- เงินที่หน้าจอโชว์เป็น "เงินของหมอนวด" (แถวที่ไม่เข้ากอง) ต้องเท่ากับ
+  -- therapist_commission ของเดือนพอดี — ด่านที่จับบั๊กนับสองรอบของ 2 ธ.ค. 2569 ได้
+  ('package_therapist_pay_not_conserved', 0),
   -- หมอนวดมีสิทธิ์ได้คอมเชียร์แพ็กเกจตั้งแต่ 1 ธ.ค. 2569 เท่านั้น
   -- (ด่านเฝ้า constraint member_topups_therapist_seller_start — เหมือน ot_before_start_date
   --  วันนี้เป็น 0 โดยโครงสร้าง แต่ถ้าใครถอด constraint แล้วมีใบเก่าถูกระบุเป็นหมอ
@@ -658,21 +679,116 @@ actual(check_name, actual_value) as (
      or vt.commission_pool <> pc.per_person + vt.unassigned_commission
      or vt.sold_amount <> pc.per_person_sold + vt.unassigned_amount
      or vt.topups <> pc.per_person_topups + vt.unassigned_topups
+     -- สมการอนุรักษ์ชั้นสอง: กองต้อนรับ + คอมฝั่งหมอ = คอมทั้งก้อน
+     -- และ แบ่งแล้ว + ยังไม่มีใครรับ = กองต้อนรับ
+     or vt.commission_pool <> vt.reception_pool + vt.therapist_commission
+     or vt.reception_pool <> vt.pool_distributed + vt.pool_undistributed
+     or vt.pool_undistributed < 0
+
+  union all
+  -- ฐานของกอง: 3% ของทุกใบที่ไม่ได้ระบุหมอ หรือระบุหมอที่เป็นพนักงานของร้านด้วย
+  -- (เขียนเงื่อนไขเองที่นี่ ไม่เรียก package_topup_is_pooled ที่ view ใช้)
+  select 'package_pool_base_mismatch', count(*)
+  from public.v_package_reception_pool v
+  left join lateral (
+    select coalesce(sum(round(t.cash_received * 0.03)), 0) as pool,
+           coalesce(sum(t.cash_received), 0)               as sold,
+           count(*)                                        as topups
+    from public.member_topups t
+    where t.is_active
+      and date_trunc('month', t.topup_date)::date = v.month
+      and (t.sold_by_therapist_id is null
+           or exists (select 1 from public.staff_members sm
+                      where sm.therapist_id = t.sold_by_therapist_id))
+  ) raw on true
+  where v.pool <> raw.pool
+     or v.sold_amount <> raw.sold
+     or v.topups <> raw.topups
+
+  union all
+  -- หารแล้วต้องครบกอง: เดือนที่มีคนเข้าข่ายอย่างน้อยหนึ่งคน ผลรวมส่วนแบ่ง = กองพอดี
+  select 'package_pool_not_fully_split', count(*)
+  from public.v_package_reception_pool p
+  join lateral (
+    select coalesce(sum(s.share), 0) as distributed, count(*) as members
+    from public.v_package_pool_share s
+    where s.month = p.month
+  ) sh on true
+  where sh.members > 0
+    and sh.distributed <> p.pool
+
+  union all
+  -- สัดส่วนต้องถูก: ห่างจาก กอง × วันตัวเอง ÷ วันรวม ได้ไม่เกิน 1 บาท (เศษปัด)
+  -- จับตัวหารผิด (เช่นไปหารด้วยจำนวนคน) และเศษที่ยกให้คนเดียวมากเกินไป
+  select 'package_pool_share_out_of_proportion', count(*)
+  from public.v_package_pool_share s
+  where abs(s.share - s.pool * s.days / s.total_days) >= 1
+     or s.share < 0
+
+  union all
+  -- ใครร่วมแบ่งได้ และวันที่ใช้หารมาจากไหน — ต้องเป็นวันเข้างานจริงของคนที่เปิดธงไว้
+  select 'package_pool_member_not_eligible', count(*)
+  from public.v_package_pool_share s
+  join public.staff_members sm on sm.id = s.staff_id
+  left join lateral (
+    select count(*)::int as d
+    from public.attendance a
+    where a.staff_id = s.staff_id
+      and date_trunc('month', a.work_date)::date = s.month
+  ) att on true
+  where not sm.shares_package_pool
+     or s.days <> att.d
+     or s.days = 0
 
   union all
   select 'package_commission_in_staff_view_mismatch', count(*)
   from public.v_staff_month vm
   left join lateral (
-    select coalesce(sum(round(t.cash_received * 0.03)), 0) as commission,
-           count(*) as topups
+    -- จำนวนใบที่ "ตัวเองเชียร์ขายได้" (ผลงาน) ยังนับจากตารางดิบเหมือนเดิม
+    select count(*) as topups
     from public.member_topups t
     where t.is_active
       and date_trunc('month', t.topup_date)::date = vm.month
       and (t.sold_by_staff_id = vm.staff_id
         or (vm.therapist_id is not null and t.sold_by_therapist_id = vm.therapist_id))
   ) raw on true
-  where vm.package_commission <> raw.commission
+  left join lateral (
+    -- เงินที่ได้รับ = ส่วนแบ่งกองของคนนั้นเดือนนั้น (0 ถ้าไม่ได้ร่วมแบ่ง)
+    select coalesce(sum(s.share), 0) as share
+    from public.v_package_pool_share s
+    where s.staff_id = vm.staff_id
+      and s.month = vm.month
+  ) pool on true
+  where vm.package_commission <> pool.share
      or vm.package_topups <> raw.topups
+
+  union all
+  -- ธงเข้ากอง: เขียนกติกาเองที่นี่ ไม่เรียก package_topup_is_pooled ที่ view ใช้
+  -- (ฝั่งต้อนรับเข้ากองทุกใบ · ฝั่งหมอเข้ากองเมื่อหมอคนนั้นมีแถวใน staff_members)
+  select 'package_pool_flag_mismatch',
+    (select count(*) from public.v_package_commission_month c
+      where coalesce(c.goes_to_pool, false) <> (
+        c.seller_kind = 'reception'
+        or exists (select 1 from public.staff_members sm where sm.therapist_id = c.seller_id)
+      ))
+    + (select count(*) from public.v_package_topups t
+      where coalesce(t.goes_to_pool, false) <> (
+        t.sold_by_therapist_id is null
+        or exists (select 1 from public.staff_members sm
+                   where sm.therapist_id = t.sold_by_therapist_id)
+      ))
+
+  union all
+  -- เงินของหมอที่หน้าจอโชว์ (แถวที่ไม่เข้ากอง) = therapist_commission ของเดือน
+  select 'package_therapist_pay_not_conserved', count(*)
+  from public.v_package_month_totals vt
+  left join lateral (
+    select coalesce(sum(c.commission), 0) as paid
+    from public.v_package_commission_month c
+    where c.month = vt.month
+      and c.goes_to_pool is not true
+  ) tp on true
+  where vt.therapist_commission <> tp.paid
 
   union all
   select 'topup_therapist_seller_before_start', count(*)

@@ -73,5 +73,6 @@ export async function decideOvertime(id: string, approve: boolean): Promise<Resu
   revalidatePath("/checkin")
   revalidatePath("/commission") // ยอดคาดหวังเงินเดือนของเดือนนั้นขยับตาม
   revalidatePath("/team")
+  revalidatePath("/team/[id]", "page") // ยอด OT โชว์ในหน้ารายได้รายคนด้วย
   return { ok: true }
 }

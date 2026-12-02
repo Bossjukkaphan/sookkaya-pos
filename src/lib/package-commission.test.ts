@@ -8,6 +8,10 @@ import {
   splitSellers,
   therapistCommissionAllowed,
   THERAPIST_COMMISSION_START,
+  poolShareDays,
+  poolShareTotal,
+  sortPoolShares,
+  type PoolShareRow,
   type SellerRow,
 } from "./package-commission"
 
@@ -29,7 +33,8 @@ describe("splitSellers", () => {
     kind: string,
     id: string,
     name: string | null,
-    commission: number
+    commission: number,
+    goesToPool = true
   ): SellerRow => ({
     seller_kind: kind,
     seller_id: id,
@@ -37,18 +42,29 @@ describe("splitSellers", () => {
     topups: 1,
     sold_amount: commission * 100,
     commission,
+    goes_to_pool: goesToPool,
   })
 
-  it("แยกสองกลุ่ม เรียงคอมมากก่อน และรวมยอดแต่ละกลุ่ม", () => {
+  it("แยกตามธงเข้ากอง เรียงคอมมากก่อน และรวมยอดแต่ละกลุ่ม", () => {
     const out = splitSellers([
       r("reception", "a", "กี้", 150),
-      r("therapist", "t1", "หมอเอ", 300),
+      r("therapist", "t1", "หมอเอ", 300, false),
       r("reception", "b", "บูม", 450),
     ])
-    expect(out.reception.map((x) => x.seller_name)).toEqual(["บูม", "กี้"])
-    expect(out.therapist.map((x) => x.seller_name)).toEqual(["หมอเอ"])
-    expect(out.receptionTotal).toBe(600)
-    expect(out.therapistTotal).toBe(300)
+    expect(out.pooled.map((x) => x.seller_name)).toEqual(["บูม", "กี้"])
+    expect(out.therapistPaid.map((x) => x.seller_name)).toEqual(["หมอเอ"])
+    expect(out.pooledTotal).toBe(600)
+    expect(out.therapistPaidTotal).toBe(300)
+  })
+
+  // บั๊กที่เคยเกิด (แก้ 2 ธ.ค. 2569): ใบที่พี่บูมขายได้วันลงเป็นหมอ ฝั่งคนขายเป็น
+  // "หมอ" แต่คอมเข้ากองต้อนรับ ถ้าแยกด้วย seller_kind เงินก้อนนี้จะถูกโชว์เป็น
+  // "เงินของหมอนวด" ด้วย ทั้งที่ถูกหารเข้ากองไปแล้ว = นับสองรอบบนหน้าจอ
+  it("หมอที่เป็นพนักงานของร้าน (ธงเข้ากอง) ไม่ไปอยู่ฝั่งเงินของหมอ", () => {
+    const out = splitSellers([r("therapist", "boom", "บูม พาร์ตไทม์", 900, true)])
+    expect(out.pooled.map((x) => x.seller_name)).toEqual(["บูม พาร์ตไทม์"])
+    expect(out.therapistPaid).toEqual([])
+    expect(out.therapistPaidTotal).toBe(0)
   })
 
   // Supabase ส่ง numeric มาเป็นสตริง — ถ้าบวกตรง ๆ จะได้ "150150"
@@ -57,23 +73,33 @@ describe("splitSellers", () => {
       { ...r("reception", "a", "กี้", 0), commission: "150" as unknown as number },
       { ...r("reception", "b", "บูม", 0), commission: "150" as unknown as number },
     ]
-    expect(splitSellers(rows).receptionTotal).toBe(300)
+    expect(splitSellers(rows).pooledTotal).toBe(300)
   })
 
   it("ลิสต์ว่าง = ศูนย์ทั้งคู่", () => {
     expect(splitSellers([])).toEqual({
-      reception: [],
-      therapist: [],
-      receptionTotal: 0,
-      therapistTotal: 0,
+      pooled: [],
+      therapistPaid: [],
+      pooledTotal: 0,
+      therapistPaidTotal: 0,
     })
   })
 
-  it("ฝั่งแปลกหน้าไม่หล่นหายเงียบ ๆ — ไม่เข้าทั้งสองกลุ่มแต่ไม่ทำให้พัง", () => {
+  // app ใหม่กว่า DB (ยังไม่มีคอลัมน์ธง) ต้องเทไปทางที่ปลอดภัย: นับเป็นผลงาน
+  // ไม่ใช่เงินที่ใครได้รับ — หน้าจอห้ามอ้างเงินที่ไม่มีใครได้
+  it("ไม่มีธงเข้ากอง = ถือว่าเข้ากอง ไม่ใช่เงินของหมอ", () => {
+    const row = { ...r("therapist", "t9", "หมอใหม่", 99) }
+    delete (row as { goes_to_pool?: boolean }).goes_to_pool
+    const out = splitSellers([row])
+    expect(out.pooled.map((x) => x.seller_name)).toEqual(["หมอใหม่"])
+    expect(out.therapistPaid).toEqual([])
+  })
+
+  it("ฝั่งแปลกหน้าไม่หล่นหายเงียบ ๆ — ธงเป็นตัวตัดสิน ไม่ใช่ชื่อฝั่ง", () => {
     const out = splitSellers([r("weird", "x", "ใครไม่รู้", 99)])
-    expect(out.reception).toEqual([])
-    expect(out.therapist).toEqual([])
-    expect(out.receptionTotal).toBe(0)
+    expect(out.pooled.map((x) => x.seller_name)).toEqual(["ใครไม่รู้"])
+    expect(out.pooledTotal).toBe(99)
+    expect(out.therapistPaid).toEqual([])
   })
 })
 
@@ -245,5 +271,52 @@ describe("setSellerError", () => {
   it("error อื่นคืนข้อความเดิม และข้อความว่างมีข้อความสำรอง", () => {
     expect(setSellerError("42501", "permission denied")).toBe("permission denied")
     expect(setSellerError(undefined, "")).toBe("บันทึกคนเชียร์ขายไม่สำเร็จ")
+  })
+})
+
+// ── กองคอมฝั่งต้อนรับ หารตามวันทำงาน (1 ธ.ค. 2569) ──
+//
+// การหารอยู่ใน SQL (v_package_pool_share) เทสต์ตรงนี้คุมเฉพาะสิ่งที่ฝั่งจอทำเอง:
+// ลำดับที่โชว์ และการบวกตัวเลข numeric ที่ Supabase ส่งมาเป็นสตริง
+describe("ส่วนแบ่งกองคอมต้อนรับ", () => {
+  const rows: PoolShareRow[] = [
+    { staff_id: "b", name: "บูม", days: 20, share: 1845 },
+    { staff_id: "k", name: "กี้", days: 24, share: 2216 },
+  ]
+
+  it("เรียงคนที่มาทำงานมากก่อน", () => {
+    expect(sortPoolShares(rows).map((r) => r.name)).toEqual(["กี้", "บูม"])
+  })
+
+  it("ไม่แก้ลิสต์เดิม", () => {
+    const before = rows.map((r) => r.name)
+    sortPoolShares(rows)
+    expect(rows.map((r) => r.name)).toEqual(before)
+  })
+
+  // เศษปัดอาจทำให้คนที่มาน้อยกว่าได้เงินมากกว่า 1 บาท ลำดับต้องยังยึดวัน ไม่ใช่เงิน
+  it("วันเท่ากันเรียงตามชื่อ และเรียงตามวันไม่ใช่ตามเงิน", () => {
+    const tie: PoolShareRow[] = [
+      { staff_id: "1", name: "ขวัญ", days: 10, share: 500 },
+      { staff_id: "2", name: "กมล", days: 10, share: 501 },
+      { staff_id: "3", name: "จอย", days: 11, share: 499 },
+    ]
+    expect(sortPoolShares(tie).map((r) => r.name)).toEqual(["จอย", "กมล", "ขวัญ"])
+  })
+
+  // numeric ของ Postgres มาเป็นสตริง ถ้าไม่ Number() จะได้การต่อสตริง ("18452216")
+  it("บวกยอดและวันจาก numeric ที่มาเป็นสตริงได้", () => {
+    const asText = [
+      { staff_id: "b", name: "บูม", days: "20", share: "1845" },
+      { staff_id: "k", name: "กี้", days: "24", share: "2216" },
+    ] as unknown as PoolShareRow[]
+    expect(poolShareTotal(asText)).toBe(4061)
+    expect(poolShareDays(asText)).toBe(44)
+  })
+
+  it("เดือนที่ไม่มีใครร่วมแบ่ง ได้ศูนย์ ไม่ใช่ NaN", () => {
+    expect(poolShareTotal([])).toBe(0)
+    expect(poolShareDays([])).toBe(0)
+    expect(sortPoolShares([])).toEqual([])
   })
 })

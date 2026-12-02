@@ -12,6 +12,13 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 function refresh() {
   revalidatePath("/checkin")
   revalidatePath("/queue")
+  // ตั้งแต่ 1 ธ.ค. 2569 การเข้างานเป็น "ตัวหาร" ของกองคอมแพ็กเกจ และเป็นตัวหัก
+  // เงินเดือนของวันที่ไปเป็นหมอ — ติ๊กเข้างานทีเดียวจึงขยับเงินของทุกคนในกอง
+  // ไม่ใช่แค่หน้าเข้างาน (ดู migration 20261201200000)
+  revalidatePath("/packages")
+  revalidatePath("/team")
+  revalidatePath("/team/[id]", "page")
+  revalidatePath("/commission") // ยอดคาดหวังงวดเงินเดือนเปลี่ยนตาม
 }
 
 /** ติ๊กเข้างาน/ยกเลิก — ระบุ therapistId หรือ staffId อย่างใดอย่างหนึ่ง */

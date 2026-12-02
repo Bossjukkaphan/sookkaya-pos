@@ -66,7 +66,11 @@ export default async function TeamPage({
     { data: planRows },
   ] = await Promise.all([
       supabase.from("therapists").select("id, name, status").order("name"),
-      supabase.from("staff_members").select("id, name, role, is_active").order("sort").order("name"),
+      supabase
+        .from("staff_members")
+        .select("id, name, role, is_active, shares_package_pool")
+        .order("sort")
+        .order("name"),
       supabase
         .from("attendance")
         .select("work_date, therapist_id, staff_id, checked_in_at, checked_out_at, created_by")
@@ -133,8 +137,9 @@ export default async function TeamPage({
   const stars = pickStars(therapistRows)
   const roleOf = new Map((staff ?? []).map((s) => [s.id, s.role]))
 
-  // เงินเดือนอยู่คนละตารางเพราะ RLS เปิดให้เฉพาะ admin — ผู้จัดการจะได้ศูนย์แถวกลับมาเอง
-  // จึงไม่ต้องเขียนด่านสิทธิ์ซ้ำตรงนี้ ยิงเฉพาะตอนเป็น admin เพื่อไม่ให้เสียคิวรีเปล่า
+  // เงินเดือนอยู่คนละตารางเพราะ RLS · ตั้งแต่ 1 ธ.ค. 2569 ผู้จัดการ "อ่าน" ได้แล้ว
+  // แต่การ์ดนี้เป็นการ์ด "แก้" ซึ่งยังเป็นของเจ้าของร้านคนเดียว (policy staff_pay_update)
+  // จึงยิงเฉพาะตอนเป็น admin เพื่อไม่ให้เสียคิวรีเปล่า
   //
   // ⚠️ ถ้าอ่านไม่สำเร็จ ห้ามแปลงเป็น 0 เงียบ ๆ — การ์ดเงินเดือนเอาค่านี้ไปตั้งเป็นค่าเริ่มต้น
   // ของช่องกรอก ถ้าโชว์ 0 แล้วเจ้าของร้านกดบันทึกแถวนั้น (เช่นเพื่อติ๊ก "ยังทำงาน" ออก)
@@ -323,6 +328,7 @@ export default async function TeamPage({
             role: s.role,
             base_salary: salaryOf.get(s.id) ?? 0,
             is_active: s.is_active,
+            shares_package_pool: s.shares_package_pool ?? true,
           }))}
         />
       )}
