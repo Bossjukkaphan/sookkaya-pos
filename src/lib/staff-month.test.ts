@@ -46,7 +46,7 @@ describe("lockedReason", () => {
         checkedInTherapistIds: ["t-boom"],
         checkedInStaffIds: [],
       })
-    ).toBe("วันนี้ลงเป็นหมอแล้ว")
+    ).toContain('กด "ยกเลิก" ที่แถวฝั่งหมอก่อน')
   })
 
   it("ล็อกฝั่งหมอเมื่อลงเป็นพนักงานต้อนรับไปแล้ว", () => {
@@ -58,7 +58,7 @@ describe("lockedReason", () => {
         checkedInTherapistIds: [],
         checkedInStaffIds: ["s-boom"],
       })
-    ).toBe("วันนี้ลงเป็นพนักงานต้อนรับแล้ว")
+    ).toContain('กด "ยกเลิก" ที่แถวฝั่งพนักงานก่อน')
   })
 
   it("ไม่ล็อกฝั่งที่ตัวเองเช็คอินอยู่ เพื่อให้กดยกเลิกได้", () => {

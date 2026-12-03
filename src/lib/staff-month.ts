@@ -71,6 +71,11 @@ export type IdentityLink = { staffId: string; therapistId: string }
  * ที่เขียนลงตาราง ไม่ใช่แค่หน้านี้
  *
  * ไม่ล็อกฝั่งที่ตัวเขาเองเช็คอินอยู่ ไม่งั้นจะกด "ยกเลิก" ไม่ได้
+ *
+ * ⚠️ ข้อความต้องบอกวิธีปลดล็อกด้วย ไม่ใช่บอกแค่ว่าล็อกอยู่ (ของจริง 3 ธ.ค. 2569:
+ * พี่บูมลงเป็นพนักงานตอนเช้า บ่ายจะสลับไปยืนหมอ ที่ร้านกด "ออกงาน" แล้วยังสลับไม่ได้
+ * ถามกันในไลน์อยู่หลายนาที) · "ออกงาน" แค่ประทับเวลาเลิกงาน แถวเข้างานยังอยู่
+ * วันนั้นจึงยังเป็นของบทบาทเดิม — ต้อง "ยกเลิก" ถึงจะลบแถวและปลดล็อก
  */
 export function lockedReason({
   kind,
@@ -90,8 +95,12 @@ export function lockedReason({
 
   if (kind === "staff") {
     if (checkedInStaffIds.includes(link.staffId)) return null
-    return checkedInTherapistIds.includes(link.therapistId) ? "วันนี้ลงเป็นหมอแล้ว" : null
+    return checkedInTherapistIds.includes(link.therapistId)
+      ? 'วันนี้ลงเป็นหมอแล้ว · จะสลับต้องกด "ยกเลิก" ที่แถวฝั่งหมอก่อน ("ออกงาน" ไม่ปลดล็อก)'
+      : null
   }
   if (checkedInTherapistIds.includes(link.therapistId)) return null
-  return checkedInStaffIds.includes(link.staffId) ? "วันนี้ลงเป็นพนักงานต้อนรับแล้ว" : null
+  return checkedInStaffIds.includes(link.staffId)
+    ? 'วันนี้ลงเป็นพนักงานต้อนรับแล้ว · จะสลับต้องกด "ยกเลิก" ที่แถวฝั่งพนักงานก่อน ("ออกงาน" ไม่ปลดล็อก)'
+    : null
 }
