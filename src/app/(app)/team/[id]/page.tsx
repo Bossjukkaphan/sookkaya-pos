@@ -69,7 +69,7 @@ export default async function StaffMonthPage({
   const [
     { data: summaryRows, error: summaryErr },
     { data: attendanceRows, error: attErr },
-    { data: dailyRows },
+    { data: dailyRows, error: dailyErr },
   ] = await Promise.all([
     supabase.from("v_staff_month").select("*").eq("staff_id", id).eq("month", monthKey),
     supabase
@@ -85,7 +85,10 @@ export default async function StaffMonthPage({
           .gte("work_date", monthKey)
           .lt("work_date", monthEnd)
           .order("work_date")
-      : Promise.resolve({ data: [] as { work_date: string; sessions: number; total_income: number; status: string }[] }),
+      : Promise.resolve({
+          data: [] as { work_date: string; sessions: number; total_income: number; status: string }[],
+          error: null,
+        }),
   ])
 
   // อ่านไม่สำเร็จกับ "ไม่มีข้อมูล" ต้องไม่กลายเป็นข้อความเดียวกัน — ไม่งั้นหน้าจะบอกว่า
@@ -176,7 +179,7 @@ export default async function StaffMonthPage({
             />
             <StatCard
               label="รวมรับจริงเดือนนี้"
-              value={`${formatBaht(Number(pay?.total_income ?? commission))} ฿`}
+              value={`${formatBaht(Number(pay?.total_income ?? 0))} ฿`}
               tone="good"
             />
           </div>
@@ -263,6 +266,12 @@ export default async function StaffMonthPage({
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base">รายวัน</CardTitle>
+              {dailyErr && (
+                <p className="text-xs text-red-700">
+                  อ่านค่ามือรายวันไม่สำเร็จ ({dailyErr.message}) — ช่องรายวันจะขึ้นว่า
+                  &quot;ไม่มีบิล&quot; ทั้งที่อาจมีบิล (ยอดรวมด้านบนยังถูกต้อง)
+                </p>
+              )}
             </CardHeader>
             <CardContent className="px-0">
               <ul className="divide-y text-sm">

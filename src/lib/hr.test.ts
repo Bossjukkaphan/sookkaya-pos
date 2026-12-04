@@ -131,12 +131,40 @@ describe("summarizeWorkdays — เงินและคุณภาพบริ
         sale("t1", "2026-07-02", { commission: 100, netAmount: 300 }),
       ],
       openDays,
+      paidCommission: { t1: 600 },
     })
     const t1 = rows.find((r) => r.personId === "t1")!
     expect(t1.bills).toBe(3)
     expect(t1.revenue).toBe(1500)
     expect(t1.commission).toBe(600)
     expect(t1.commissionPerDay).toBe(300)
+  })
+
+  it("ค่ามือมาจาก view ไม่ใช่ผลรวมคอมในบิล (ประกัน 500/วัน + ค่ารีเควส)", () => {
+    // วันเดียว บิลเดียว คอมในบิล 225 แต่ร้านจ่ายจริง 500 เพราะใช้ประกัน
+    const rows = summarizeWorkdays({
+      people,
+      attendance: [att("t1", "2026-07-01")],
+      sales: [sale("t1", "2026-07-01", { commission: 225, netAmount: 700 })],
+      openDays,
+      paidCommission: { t1: 500 },
+    })
+    const t1 = rows.find((r) => r.personId === "t1")!
+    expect(t1.commission).toBe(500)
+    expect(t1.commissionPerDay).toBe(500)
+    // ผลงานยังนับจากบิลตามเดิม
+    expect(t1.bills).toBe(1)
+    expect(t1.revenue).toBe(700)
+  })
+
+  it("ไม่ส่งค่ามือจาก view มา = 0 ไม่ใช่เดาจากบิล (ตารางฝั่งพนักงานต้อนรับ)", () => {
+    const rows = summarizeWorkdays({
+      people,
+      attendance: [att("t1", "2026-07-01")],
+      sales: [sale("t1", "2026-07-01", { commission: 225 })],
+      openDays,
+    })
+    expect(rows.find((r) => r.personId === "t1")!.commission).toBe(0)
   })
 
   it("นับรีเควสและคิดเป็น % ของบิลตัวเอง", () => {
@@ -201,6 +229,7 @@ describe("pickStars — ดาวเด่นประจำช่วง", () =>
       sale("t3", "2026-07-01", { commission: 50 }),
     ],
     openDays,
+    paidCommission: { t1: 2000, t2: 200, t3: 50 },
   })
 
   it("เลือกค่ามือสูงสุด / รีเควสมากสุด / ลูกค้าซ้ำมากสุด", () => {

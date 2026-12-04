@@ -39,6 +39,23 @@ export function StaffSalaryCard({ staff }: { staff: StaffRow[] }) {
 
   function save(id: string) {
     const d = draft[id]
+    // แถวที่เพิ่งโผล่มาหลังหน้ารีเฟรช (เพิ่มพนักงานจากหน้าเข้างาน) ยังไม่มี draft
+    // ถ้าปล่อยไป d.salary จะระเบิดเป็น TypeError ตอนกดบันทึก
+    if (!d) {
+      toast.error("แถวนี้ยังไม่พร้อมบันทึก — รีเฟรชหน้าก่อน")
+      return
+    }
+    // ⚠️ ช่องว่างห้ามกลายเป็น 0 — Number("") = 0 ซึ่งผ่านด่าน "ตัวเลข ≥ 0" ของ
+    // staff-actions แล้วเขียนทับเงินเดือนจริงเป็น 0 โดยไม่มีอะไรให้ย้อน
+    // (0 ที่ "พิมพ์เอง" ยังบันทึกได้ตามปกติ เช่นแม่บ้านที่ไม่ได้ตั้งเงินเดือน)
+    if (d.salary.trim() === "") {
+      toast.error("ยังไม่ได้กรอกเงินเดือน — ถ้าต้องการ 0 ให้พิมพ์เลข 0")
+      return
+    }
+    if (!Number.isFinite(Number(d.salary)) || Number(d.salary) < 0) {
+      toast.error("เงินเดือนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป")
+      return
+    }
     startTransition(async () => {
       const result = await updateStaffMember(id, {
         baseSalary: Number(d.salary),

@@ -50,6 +50,7 @@ export function summarizeWorkdays({
   sales,
   openDays,
   plannedOffDays = {},
+  paidCommission,
 }: {
   people: { id: string; name: string }[]
   attendance: AttendanceInput[]
@@ -58,6 +59,17 @@ export function summarizeWorkdays({
   openDays: string[]
   /** เฟส 2: วันที่วางแผนหยุดไว้ต่อคน — ไม่นับเป็นขาดงาน */
   plannedOffDays?: Record<string, string[]>
+  /**
+   * ค่ามือที่ร้าน "จ่ายจริง" ต่อคนในช่วงนี้ — มาจาก v_therapist_daily.total_income
+   *
+   * ⚠️ ห้ามคิดค่ามือจาก sales.commission ตรง ๆ (เคยเป็นบั๊ก เจอ 5 ธ.ค. 2569):
+   * เงินที่จ่ายจริงมีสองอย่างที่ไม่อยู่ในคอลัมน์นั้น — ประกันมือขั้นต่ำ 500/วัน
+   * (GREATEST) และค่ารีเควส · พ.ย. 69 ต่างกัน 6,470 ฿ และทำให้ลำดับหมอสลับกัน
+   * สูตรเงินอยู่ใน view ที่เดียว ฝั่งนี้แค่รับตัวเลขมาแสดง
+   *
+   * ไม่ส่งมา = ไม่มีฝั่งเงิน (ตารางพนักงานต้อนรับ) → ค่ามือเป็น 0
+   */
+  paidCommission?: Record<string, number>
 }): PersonSummary[] {
   return people.map((person) => {
     const mine = attendance.filter((a) => a.personId === person.id)
@@ -84,7 +96,8 @@ export function summarizeWorkdays({
     }, 0)
 
     const mySales = sales.filter((s) => s.therapistId === person.id)
-    const commission = mySales.reduce((sum, s) => sum + s.commission, 0)
+    // ผลงาน (บิล/ยอดขาย/รีเควส/ลูกค้าซ้ำ) นับจากบิลได้ แต่ "เงิน" ต้องมาจาก view
+    const commission = Number(paidCommission?.[person.id] ?? 0)
     const requests = mySales.filter((s) => s.isRequest).length
 
     // ลูกค้าที่กลับมาหาคนนี้ซ้ำ — บิลที่ไม่ผูกชื่อลูกค้าเอามานับไม่ได้

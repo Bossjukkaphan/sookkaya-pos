@@ -62,8 +62,9 @@ export default async function TeamPage({
     { data: therapists },
     { data: staff },
     { data: attendanceRows },
-    { data: salesRows },
+    { data: salesRows, count: salesCount },
     { data: planRows },
+    { data: dailyRows, error: dailyErr },
   ] = await Promise.all([
       supabase.from("therapists").select("id, name, status").order("name"),
       supabase
@@ -76,14 +77,26 @@ export default async function TeamPage({
         .select("work_date, therapist_id, staff_id, checked_in_at, checked_out_at, created_by")
         .gte("work_date", from)
         .lte("work_date", to),
+      // นับจำนวนจริงมาด้วย (count: exact) เพราะ PostgREST มีเพดานแถวต่อคำขอ
+      // ช่วงยาว ๆ (เช่นดูสองเดือนรวด ~1,200 บิล) อาจถูกตัดเงียบ ๆ แล้วช่อง
+      // บิล/ยอดขาย/รีเควส จะต่ำกว่าจริงโดยไม่มีอะไรเตือน
       supabase
         .from("sales")
-        .select("sale_date, therapist_id, commission, net_amount, is_request, customer_id")
+        .select("sale_date, therapist_id, commission, net_amount, is_request, customer_id", {
+          count: "exact",
+        })
         .gte("sale_date", from)
         .lte("sale_date", to),
       supabase
         .from("shift_plans")
         .select("work_date, therapist_id, staff_id")
+        .gte("work_date", from)
+        .lte("work_date", to),
+      // ค่ามือที่จ่ายจริง — ประกัน 500/วัน และค่ารีเควสคิดอยู่ใน view นี้ที่เดียว
+      // (หน้า /today /commission /reports /overview อ่านตัวเดียวกัน)
+      supabase
+        .from("v_therapist_daily")
+        .select("therapist_id, total_income")
         .gte("work_date", from)
         .lte("work_date", to),
     ])
@@ -105,6 +118,15 @@ export default async function TeamPage({
       isRequest: s.is_request ?? false,
       customerId: s.customer_id,
     }))
+  // ค่ามือรายคน = ผลรวม total_income ของ view (ไม่ใช่ sum(sales.commission) ซึ่งขาด
+  // ประกัน 500/วัน กับค่ารีเควส — พ.ย. 69 ต่างกัน 6,470 ฿ และสลับลำดับหมอ)
+  const paidCommission: Record<string, number> = {}
+  for (const d of dailyRows ?? []) {
+    if (!d.therapist_id) continue
+    paidCommission[d.therapist_id] =
+      (paidCommission[d.therapist_id] ?? 0) + Number(d.total_income ?? 0)
+  }
+
   // วันที่ร้านเปิด = วันที่มีบิล (ใช้เป็นฐานคำนวณ "ขาดงาน")
   const openDays = [...new Set((salesRows ?? []).map((s) => s.sale_date))].sort()
 
@@ -121,18 +143,25 @@ export default async function TeamPage({
     sales,
     openDays,
     plannedOffDays,
+    paidCommission,
   })
     // ตัดคนที่ไม่มีความเคลื่อนไหวในช่วงนี้ออก (เช่น หมอที่ลาออกไปนานแล้ว)
     .filter((r) => r.daysWorked > 0 || r.bills > 0)
     .sort((a, b) => b.commission - a.commission)
 
+  const activeOf = new Map((staff ?? []).map((s) => [s.id, s.is_active]))
   const staffRows = summarizeWorkdays({
     people: (staff ?? []).map((s) => ({ id: s.id, name: s.name })),
     attendance,
     sales: [],
     openDays,
     plannedOffDays,
-  }).sort((a, b) => b.daysWorked - a.daysWorked)
+  })
+    // คนที่ลาออกไปแล้วและไม่มีความเคลื่อนไหวในช่วงนี้ ไม่ต้องโชว์ — ไม่งั้นหัวการ์ด
+    // นับ "9 คน" ทั้งที่ร้านมีพนักงาน 3 คน (ฝั่งหมอกรองแบบนี้อยู่แล้ว)
+    // การ์ดเงินเดือนข้างล่างยังโชว์ทุกคน เพราะต้องกดเปิด "ยังทำงาน" คืนได้
+    .filter((r) => activeOf.get(r.personId) !== false || r.daysWorked > 0)
+    .sort((a, b) => b.daysWorked - a.daysWorked)
 
   const stars = pickStars(therapistRows)
   const roleOf = new Map((staff ?? []).map((s) => [s.id, s.role]))
@@ -165,6 +194,9 @@ export default async function TeamPage({
     totalDays + totalAbsent > 0
       ? Math.round((totalDays / (totalDays + totalAbsent)) * 100)
       : 100
+
+  // บิลถูกตัด = ตัวเลขผลงานในหน้านี้ต่ำกว่าจริง (ค่ามือไม่กระทบ เพราะมาจาก view)
+  const salesTruncated = salesCount != null && salesCount > (salesRows?.length ?? 0)
 
   const prevMonth = monthRange(shiftMonth(from, -1))
   const nextMonth = monthRange(shiftMonth(from, 1))
@@ -243,10 +275,35 @@ export default async function TeamPage({
         </form>
       </div>
 
+      {/* อ่านค่ามือไม่สำเร็จต้องบอก ห้ามปล่อยให้ตัวเลขเป็น 0 เงียบ ๆ แล้วให้คนอ่าน
+          เข้าใจว่าเดือนนี้ไม่มีค่ามือ (บทเรียนเดียวกับหน้า /team/[id]) */}
+      {dailyErr && (
+        <Card className="border-red-300 bg-red-50">
+          <CardContent className="py-4 text-sm text-red-800">
+            อ่านค่ามือรายวันไม่สำเร็จ ({dailyErr.message}) — ช่องค่ามือในหน้านี้จึงเป็น 0
+            ทั้งที่ของจริงไม่ใช่ · ลองรีเฟรชอีกครั้ง
+          </CardContent>
+        </Card>
+      )}
+
+      {salesTruncated && (
+        <Card className="border-amber-300 bg-amber-50">
+          <CardContent className="py-4 text-sm text-amber-900">
+            ช่วงนี้มีบิล {salesCount?.toLocaleString()} ใบ แต่ดึงมาได้{" "}
+            {(salesRows?.length ?? 0).toLocaleString()} ใบ — ช่องบิล/ยอดขาย/รีเควส
+            จึงต่ำกว่าจริง · ดูทีละเดือนจะได้ตัวเลขครบ (ค่ามือไม่กระทบ เพราะคิดจากตารางค่ามือรายวัน)
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="วัน-คนทำงาน" value={`${totalDays} วัน`} />
         <StatCard label="ชั่วโมงรวม" value={`${Math.round(totalHours).toLocaleString()} ชม.`} />
-        <StatCard label="ค่ามือจ่ายรวม" value={`${formatBaht(totalCommission)} ฿`} />
+        <StatCard
+          label="ค่ามือจ่ายรวม"
+          value={`${formatBaht(totalCommission)} ฿`}
+          hint="รวมประกัน 500/วัน และค่ารีเควส"
+        />
         <StatCard
           label="อัตรามาทำงาน"
           value={`${attendanceRate}%`}
@@ -282,7 +339,8 @@ export default async function TeamPage({
           </CardTitle>
           <p className="text-xs text-slate-500">
             แตะหัวคอลัมน์เพื่อเรียงลำดับ · เครื่องหมาย ~ = เวลาประมาณจากบิลย้อนหลัง
-            (ก่อนเริ่มใช้ระบบเข้างาน)
+            (ก่อนเริ่มใช้ระบบเข้างาน) · ค่ามือ = เงินที่จ่ายจริง รวมประกัน 500/วัน
+            และค่ารีเควส จึงมากกว่าค่ามือรวมในบิล
           </p>
         </CardHeader>
         <CardContent className="px-0">
