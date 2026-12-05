@@ -360,7 +360,7 @@ export default async function TeamPage({
           ) : (
             <TeamTable
               rows={staffRows.map((r) => ({ ...r, name: `${r.name} · ${roleOf.get(r.personId) ?? ""}` }))}
-              hrefOf={(personId) => `/team/${personId}?month=${monthKeyOf(from)}`}
+              linkMonth={monthKeyOf(from)}
               showMoney={false}
             />
           )}

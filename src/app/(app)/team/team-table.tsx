@@ -54,12 +54,16 @@ function SortableTh({
 export function TeamTable({
   rows,
   showMoney,
-  hrefOf,
+  linkMonth,
 }: {
   rows: PersonSummary[]
   showMoney: boolean
-  /** มีก็ทำให้ชื่อกดไปหน้ารายได้รายคนได้ ไม่มีก็แสดงเป็นข้อความเฉยๆ */
-  hrefOf?: (personId: string) => string
+  /**
+   * มีก็ทำให้ชื่อกดไปหน้ารายได้รายคนของเดือนนั้นได้ ไม่มีก็แสดงเป็นข้อความเฉยๆ
+   * รับเป็น "2026-12" ไม่ใช่ฟังก์ชันสร้างลิงก์ — ฟังก์ชันข้ามจาก server component
+   * มาหา client component ไม่ได้ หน้าจะพังทั้งหน้า (เจอจริง 2–5 ธ.ค. 2569)
+   */
+  linkMonth?: string
 }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null)
 
@@ -114,8 +118,11 @@ export function TeamTable({
           {sorted.map((r) => (
             <tr key={r.personId} className="hover:bg-slate-50">
               <td className="px-4 py-2 font-medium whitespace-nowrap sm:px-6">
-                {hrefOf ? (
-                  <Link href={hrefOf(r.personId)} className="text-emerald-700 hover:underline">
+                {linkMonth ? (
+                  <Link
+                    href={`/team/${r.personId}?month=${encodeURIComponent(linkMonth)}`}
+                    className="text-emerald-700 hover:underline"
+                  >
                     {r.name}
                   </Link>
                 ) : (

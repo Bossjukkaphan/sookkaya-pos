@@ -727,13 +727,16 @@ actual(check_name, actual_value) as (
 
   union all
   -- ใครร่วมแบ่งได้ และวันที่ใช้หารมาจากไหน — ต้องเป็นวันเข้างานจริงของคนที่เปิดธงไว้
+  -- วันเข้างาน = วันที่ลงเป็นพนักงาน + วันที่ลงเป็นหมอ (คนที่ลงได้สองฝั่ง เช่นพี่บูม)
+  -- นับแบบไม่ซ้ำวัน · เขียนเงื่อนไขเองที่นี่ ไม่ยืมของ view (5 ธ.ค. 2569)
   select 'package_pool_member_not_eligible', count(*)
   from public.v_package_pool_share s
   join public.staff_members sm on sm.id = s.staff_id
   left join lateral (
-    select count(*)::int as d
+    select count(distinct a.work_date)::int as d
     from public.attendance a
-    where a.staff_id = s.staff_id
+    where (a.staff_id = s.staff_id
+           or (sm.therapist_id is not null and a.therapist_id = sm.therapist_id))
       and date_trunc('month', a.work_date)::date = s.month
   ) att on true
   where not sm.shares_package_pool
