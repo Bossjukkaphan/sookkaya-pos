@@ -5,7 +5,14 @@ import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
 import { formatThaiDate, todayInShopTz } from "@/lib/datetime"
 import { formatBaht } from "@/lib/constants"
-import { buildRoleCalendar, isMonthKey, monthKeyOf, shiftMonthKey, type DayRole } from "@/lib/staff-month"
+import {
+  buildRoleCalendar,
+  firstMonthDays,
+  isMonthKey,
+  monthKeyOf,
+  shiftMonthKey,
+  type DayRole,
+} from "@/lib/staff-month"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { StatCard } from "@/components/stat-card"
 import { PagerLink } from "@/components/pager-link"
@@ -117,6 +124,11 @@ export default async function StaffMonthPage({
   // (กันสองชั้น: ด่าน role ข้างบน + RLS) จึงต้องรับมือกรณีไม่มีแถวได้เสมอ
   const pay = summary && "base_salary" in summary ? summary : null
   const baseSalary = Number(pay?.base_salary ?? 0)
+  // เงินเดือน "ของเดือนนี้" — เท่ากับเงินเดือนเต็ม ยกเว้นเดือนแรกที่เริ่มงานกลางเดือน
+  // ตัวเลขคิดใน v_staff_month.month_base_salary ที่เดียว ฝั่งนี้แค่เอามาแสดง
+  const monthBaseSalary = Number(pay?.month_base_salary ?? baseSalary)
+  const startedOn = pay && "started_on" in pay ? (pay.started_on as string | null) : null
+  const firstMonth = firstMonthDays(monthKey, startedOn)
   const otAmount = Number(pay?.ot_amount ?? 0)
   const packageCommission = Number(pay?.package_commission ?? 0)
   // คนที่ปิดธง "แบ่งคอม" (พาร์ทไทม์/แม่บ้าน/พ่อบ้าน) ได้ส่วนแบ่ง 0 เสมอ — ต้องบอกว่า
@@ -223,10 +235,17 @@ export default async function StaffMonthPage({
                   {formatBaht(Number(pay?.daily_rate ?? 0))} ฿ (เงินเดือน ÷ 30 ทุกเดือน)
                 </p>
               )}
+              {firstMonth && (
+                <p className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sky-900">
+                  เดือนแรกที่เริ่มงาน — เริ่ม {formatThaiDate(startedOn!)} นับ {firstMonth.days} วัน
+                  จาก {firstMonth.daysInMonth} วัน จึงได้ {formatBaht(monthBaseSalary)} ฿
+                  ไม่ใช่เต็มเดือน {formatBaht(baseSalary)} ฿
+                </p>
+              )}
               <ul className="space-y-1">
                 <li className="flex justify-between">
-                  <span>เงินเดือนตั้งต้น</span>
-                  <span>{formatBaht(baseSalary)} ฿</span>
+                  <span>{firstMonth ? "เงินเดือนของเดือนนี้" : "เงินเดือนตั้งต้น"}</span>
+                  <span>{formatBaht(monthBaseSalary)} ฿</span>
                 </li>
                 <li className="flex justify-between text-red-700">
                   <span>

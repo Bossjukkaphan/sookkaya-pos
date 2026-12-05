@@ -134,6 +134,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "attendance_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_package_pool_share"
+            referencedColumns: ["staff_id"]
+          },
+          {
             foreignKeyName: "attendance_therapist_id_fkey"
             columns: ["therapist_id"]
             isOneToOne: false
@@ -779,6 +786,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
+            columns: ["sold_by_staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_package_pool_share"
+            referencedColumns: ["staff_id"]
+          },
+          {
             foreignKeyName: "member_topups_sold_by_therapist_id_fkey"
             columns: ["sold_by_therapist_id"]
             isOneToOne: false
@@ -835,6 +849,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_package_pool_share"
+            referencedColumns: ["staff_id"]
           },
         ]
       }
@@ -1724,6 +1745,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "shift_plans_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_package_pool_share"
+            referencedColumns: ["staff_id"]
+          },
+          {
             foreignKeyName: "shift_plans_therapist_id_fkey"
             columns: ["therapist_id"]
             isOneToOne: false
@@ -1742,6 +1770,7 @@ export type Database = {
           role: string
           shares_package_pool: boolean
           sort: number
+          started_on: string | null
           therapist_id: string | null
         }
         ComputedFields: never
@@ -1754,6 +1783,7 @@ export type Database = {
           role: string
           shares_package_pool?: boolean
           sort?: number
+          started_on?: string | null
           therapist_id?: string | null
         }
         Update: {
@@ -1765,6 +1795,7 @@ export type Database = {
           role?: string
           shares_package_pool?: boolean
           sort?: number
+          started_on?: string | null
           therapist_id?: string | null
         }
         Relationships: [
@@ -1804,6 +1835,13 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_pay_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: true
+            referencedRelation: "v_package_pool_share"
+            referencedColumns: ["staff_id"]
           },
         ]
       }
@@ -2073,6 +2111,13 @@ export type Database = {
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_package_pool_share"
+            referencedColumns: ["staff_id"]
+          },
         ]
       }
       v_package_commission_month: {
@@ -2117,15 +2162,7 @@ export type Database = {
           total_days: number | null
         }
         ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "attendance_staff_id_fkey"
-            columns: ["staff_id"]
-            isOneToOne: false
-            referencedRelation: "staff_members"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       v_package_reception_pool: {
         Row: {
@@ -2188,6 +2225,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
+            columns: ["sold_by_staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_package_pool_share"
+            referencedColumns: ["staff_id"]
           },
           {
             foreignKeyName: "member_topups_sold_by_therapist_id_fkey"
@@ -2267,6 +2311,7 @@ export type Database = {
           daily_rate: number | null
           guarantee_days: number | null
           month: string | null
+          month_base_salary: number | null
           name: string | null
           net_salary: number | null
           ot_amount: number | null
@@ -2278,6 +2323,7 @@ export type Database = {
           salary_deduction: number | null
           shares_package_pool: boolean | null
           staff_id: string | null
+          started_on: string | null
           therapist_days: number | null
           therapist_id: string | null
           total_income: number | null
@@ -2305,6 +2351,7 @@ export type Database = {
           role: string | null
           shares_package_pool: boolean | null
           staff_id: string | null
+          started_on: string | null
           therapist_days: number | null
           therapist_id: string | null
         }
@@ -2460,6 +2507,19 @@ export type Database = {
         Returns: number
       }
       staff_daily_rate: { Args: { p_base: number }; Returns: number }
+      staff_month_base_salary: {
+        Args: { p_base: number; p_month: string; p_started_on: string }
+        Returns: number
+      }
+      staff_month_net_salary: {
+        Args: {
+          p_base: number
+          p_month: string
+          p_started_on: string
+          p_therapist_days: number
+        }
+        Returns: number
+      }
       staff_net_salary: {
         Args: { p_base: number; p_therapist_days: number }
         Returns: number

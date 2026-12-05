@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { buildRoleCalendar, isMonthKey, lockedReason, monthKeyOf, shiftMonthKey } from "./staff-month"
+import {
+  buildRoleCalendar,
+  firstMonthDays,
+  isMonthKey,
+  lockedReason,
+  monthKeyOf,
+  shiftMonthKey,
+} from "./staff-month"
 
 describe("monthKeyOf", () => {
   it("คืนวันที่ 1 ของเดือนนั้น", () => {
@@ -101,5 +108,32 @@ describe("isMonthKey", () => {
     expect(isMonthKey("2026-11-15")).toBe(false)
     expect(isMonthKey("")).toBe(false)
     expect(isMonthKey("2026-11")).toBe(false)
+  })
+})
+
+describe("firstMonthDays", () => {
+  it("เดือนที่เริ่มงาน — นับจากวันเริ่มถึงสิ้นเดือน (ของจริง: ป้าลำดวน 12 พ.ย. 2569)", () => {
+    expect(firstMonthDays("2026-11-01", "2026-11-12")).toEqual({ days: 19, daysInMonth: 30 })
+  })
+
+  it("เริ่มวันที่ 1 = ได้ทั้งเดือน", () => {
+    expect(firstMonthDays("2026-12-01", "2026-12-01")).toEqual({ days: 31, daysInMonth: 31 })
+  })
+
+  it("เริ่มวันสุดท้ายของเดือน = 1 วัน", () => {
+    expect(firstMonthDays("2026-11-01", "2026-11-30")).toEqual({ days: 1, daysInMonth: 30 })
+  })
+
+  it("เดือนถัดจากเดือนที่เริ่มงาน = ไม่ใช่เดือนแรก", () => {
+    expect(firstMonthDays("2026-12-01", "2026-11-12")).toBeNull()
+  })
+
+  it("ไม่มีวันเริ่มงาน (คนเก่าก่อนมีระบบ) = ไม่ใช่เดือนแรก", () => {
+    expect(firstMonthDays("2026-12-01", null)).toBeNull()
+    expect(firstMonthDays("2026-12-01", undefined)).toBeNull()
+  })
+
+  it("คีย์เดือนเพี้ยน = null ไม่ใช่ NaN", () => {
+    expect(firstMonthDays("2026-13-01", "2026-13-05")).toBeNull()
   })
 })

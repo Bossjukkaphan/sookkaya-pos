@@ -57,6 +57,7 @@ with expected(check_name, expected_value) as (values
   -- (จำนวนวันในเดือนไม่เกิน 31 ยอดหักจึงน้อยกว่าเงินเดือนเสมอ) เก็บไว้เป็นด่านกันการแก้ view
   -- ในอนาคต: ถ้าใครถอด greatest() ออก ด่านนี้จะ FAIL ทันทีที่ข้อมูลเข้าเงื่อนไข
   ('staff_month_negative_salary', 0),
+  ('staff_month_base_out_of_range', 0),
   -- ── ระบบ OT (เริ่ม 1 ธ.ค. 2569 · ดู migration 20261201100000) ──
   -- ใบที่อนุมัติแล้วต้องมีวันเข้างานฝั่งพนักงานรองรับทุกใบ
   -- (ลบแถว attendance ทีหลังไม่ถูกบล็อก เพราะเจ้าของร้านต้องแก้ข้อมูลผิดได้
@@ -563,8 +564,11 @@ actual(check_name, actual_value) as (
 
   union all
   -- คิดใหม่จากศูนย์: นับวันหมอจาก attendance เอง แล้วคิดเงินเดือนด้วยเลขคณิตตรง ๆ
-  -- ห้ามเรียก staff_net_salary/staff_daily_rate ตรงนี้ เพราะ view ก็ใช้สองตัวนั้น
+  -- ห้ามเรียก staff_month_net_salary/staff_daily_rate ตรงนี้ เพราะ view ก็ใช้ตัวเดียวกัน
   -- จะกลายเป็นเทียบนิพจน์เดียวกันกับตัวเองแล้วไม่มีวันจับอะไรได้
+  --
+  -- เงินเดือนของเดือนนั้นคิดตามวันเริ่มงาน (5 ธ.ค. 2569): เดือนก่อนเริ่มงาน = 0 ·
+  -- เดือนแรก = เงินเดือน ÷ 30 × วันนับจากวันเริ่มงานถึงสิ้นเดือน (ไม่เกินเงินเดือนเต็ม)
   select 'staff_month_salary_mismatch', count(*)
   from public.v_staff_month vm
   join public.staff_pay sp on sp.staff_id = vm.staff_id
@@ -576,8 +580,29 @@ actual(check_name, actual_value) as (
       and a.therapist_id = sm.therapist_id
       and date_trunc('month', a.work_date)::date = vm.month
   ) t on true
+  left join lateral (
+    select (vm.month + interval '1 month' - interval '1 day')::date as month_end
+  ) me on true
+  left join lateral (
+    select case
+      when sp.base_salary <= 0 then 0
+      when sm.started_on is null or sm.started_on <= vm.month then sp.base_salary
+      when sm.started_on > me.month_end then 0
+      else least(round(sp.base_salary / 30) * (me.month_end - sm.started_on + 1),
+                 sp.base_salary)
+    end as month_base
+  ) mb on true
   where vm.therapist_days <> t.d
-     or vm.net_salary <> greatest(sp.base_salary - round(sp.base_salary / 30) * t.d, 0)
+     or vm.month_base_salary <> mb.month_base
+     or vm.net_salary <> greatest(mb.month_base - round(sp.base_salary / 30) * t.d, 0)
+
+  union all
+  -- เงินเดือนของเดือนต้องอยู่ระหว่าง 0 กับเงินเดือนเต็ม เสมอ — จับสูตรหารวันที่เพี้ยน
+  -- (เดือน 31 วันเคยทำให้ 400 × 31 = 12,400 เกินเงินเดือนเต็ม ถ้าลืม least)
+  select 'staff_month_base_out_of_range', count(*)
+  from public.v_staff_month
+  where month_base_salary < 0
+     or month_base_salary > base_salary
 
   union all
   select 'staff_month_negative_salary', count(*)

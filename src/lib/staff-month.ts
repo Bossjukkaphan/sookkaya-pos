@@ -104,3 +104,23 @@ export function lockedReason({
     ? 'วันนี้ลงเป็นพนักงานต้อนรับแล้ว · จะสลับต้องกด "ยกเลิก" ที่แถวฝั่งพนักงานก่อน ("ออกงาน" ไม่ปลดล็อก)'
     : null
 }
+
+/**
+ * เดือนนี้เป็น "เดือนแรกที่เริ่มงาน" ไหม และนับได้กี่วัน (null = ไม่ใช่เดือนแรก)
+ *
+ * ⚠️ ไม่ใช่สูตรเงิน — คืนแค่ "จำนวนวัน" ไว้เขียนป้ายอธิบายบนหน้าจอ
+ * ยอดเงินจริงมาจาก `v_staff_month.month_base_salary` ที่ฐานข้อมูลคิดมาแล้ว
+ * (migration 20261205140000) ฝั่งนี้ห้ามคูณหารเงินเอง
+ */
+export function firstMonthDays(
+  monthKey: string,
+  startedOn: string | null | undefined
+): { days: number; daysInMonth: number } | null {
+  if (!startedOn || !isMonthKey(monthKey)) return null
+  if (startedOn.slice(0, 7) !== monthKey.slice(0, 7)) return null
+  const [y, m] = monthKey.split("-").map(Number)
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const startDay = Number(startedOn.slice(8, 10))
+  if (!Number.isInteger(startDay) || startDay < 1 || startDay > daysInMonth) return null
+  return { days: daysInMonth - startDay + 1, daysInMonth }
+}
