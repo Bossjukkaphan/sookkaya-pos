@@ -57,7 +57,11 @@ export function AppShell({
         // ค่า env ที่มีจุดสามจุด ซึ่งเป็น CSS ที่พาร์สไม่ได้ ทำให้ stylesheet ทั้งไฟล์ล้มตอน dev
         // z-40: ต้องสูงกว่าคอลัมน์ชื่อหมอของบอร์ดคิว (sticky z-20) ไม่งั้นชื่อหมอทับแถบเมนูบนมือถือ
         // และสูงกว่าการ์ดที่กำลังลาก (z-30) แต่ยังต่ำกว่า Dialog/toast (z-50) ที่ต้องคลุมทั้งจอ
-        "fixed inset-x-0 bottom-0 z-40 border-t bg-white pb-[env(safe-area-inset-bottom)]",
+        // transform-gpu: ดันแถบขึ้นเลเยอร์ของตัวเองให้ compositor ขยับตามจอทุกเฟรม
+        // ไม่งั้นบน iOS แถบจะถูกวาดค้างที่ตำแหน่งเก่า (ghost) เมื่อหน้าถูกเลื่อน/สูงเปลี่ยน
+        // ระหว่างที่ไถอยู่ — บอร์ดคิวเป็นหน้าเดียวที่ความสูงขยับเองทุกนาที (เส้นเวลา
+        // ปัจจุบัน + realtime) และมีกล่องเลื่อนแนวนอนที่มีคอลัมน์ sticky ซ้อนอยู่
+        "fixed inset-x-0 bottom-0 z-40 transform-gpu border-t bg-white pb-[env(safe-area-inset-bottom)]",
         // จอกว้าง: แถบข้างแนวตั้งติดซ้าย เลื่อนได้เมื่อรายการยาวเกินจอ
         "sm:sticky sm:inset-x-auto sm:top-0 sm:bottom-auto sm:h-dvh sm:w-56 sm:shrink-0 sm:overflow-y-auto sm:border-t-0 sm:border-r sm:pb-0"
       )}
