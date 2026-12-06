@@ -183,7 +183,9 @@ export default async function AttendancePage({
           </div>
           <div className="text-[10px] text-slate-500">
             มา {r.daysWorked}
-            {r.daysAsTherapist > 0 && ` (หมอ ${r.daysAsTherapist})`}
+            {/* "(หมอ n)" มีความหมายเฉพาะคนที่ลงได้สองฝั่ง — หมอล้วนทุกวันก็เป็นหมอ
+                อยู่แล้ว เขียนกำกับจะเป็นแค่เสียงรบกวน */}
+            {r.kind === "staff" && r.daysAsTherapist > 0 && ` (หมอ ${r.daysAsTherapist})`}
             {r.daysOt > 0 && ` · OT ${r.daysOt}`}
             {r.daysOff > 0 && ` · หยุด ${r.daysOff}`}
             {r.daysAbsent > 0 && (
