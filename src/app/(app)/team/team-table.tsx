@@ -19,6 +19,7 @@ type SortKey = keyof Pick<
   | "commissionPerDay"
   | "requests"
   | "repeatCustomers"
+  | "monthIncome"
 >
 
 const MONEY_COLS: { key: SortKey; label: string; render: (r: PersonSummary) => string }[] = [
@@ -54,16 +55,26 @@ function SortableTh({
 export function TeamTable({
   rows,
   showMoney,
-  linkMonth,
+  links,
+  showIncome = false,
 }: {
   rows: PersonSummary[]
   showMoney: boolean
   /**
-   * มีก็ทำให้ชื่อกดไปหน้ารายได้รายคนของเดือนนั้นได้ ไม่มีก็แสดงเป็นข้อความเฉยๆ
-   * รับเป็น "2026-12" ไม่ใช่ฟังก์ชันสร้างลิงก์ — ฟังก์ชันข้ามจาก server component
-   * มาหา client component ไม่ได้ หน้าจะพังทั้งหน้า (เจอจริง 2–5 ธ.ค. 2569)
+   * ลิงก์หน้ารายได้รายคน: personId → href (คนที่ไม่มีในนี้ = ชื่อเป็นข้อความเฉย ๆ)
+   *
+   * เป็น **อ็อบเจกต์ค่าล้วน** ไม่ใช่ฟังก์ชันสร้างลิงก์ — ฟังก์ชันข้ามจาก
+   * server component มาหา client component ไม่ได้ หน้าจะพังทั้งหน้าเป็น
+   * error boundary (เจอจริง 2–5 ธ.ค. 2569) ด่านกันซ้ำอยู่ที่ rsc-boundary.test.ts
    */
-  linkMonth?: string
+  links?: Record<string, string>
+  /**
+   * โชว์คอลัมน์ "รวมรับจริง" (เงินเดือน+ค่ามือ+OT+คอม ของเดือนนั้น)
+   *
+   * เปิดเฉพาะตอนที่ช่วงที่ดูเป็นเดือนเต็ม — ครึ่งเดือนตัวเลขเงินเดือนไม่มีความหมาย
+   * แถวที่ `monthIncome` เป็น undefined ขึ้น "—" ไม่ใช่ 0 ฿
+   */
+  showIncome?: boolean
 }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean } | null>(null)
 
@@ -74,7 +85,7 @@ export function TeamTable({
         const diff =
           typeof av === "string" && typeof bv === "string"
             ? av.localeCompare(bv, "th")
-            : Number(av) - Number(bv)
+            : Number(av ?? 0) - Number(bv ?? 0)
         return sort.desc ? -diff : diff
       })
     : rows
@@ -109,6 +120,7 @@ export function TeamTable({
             {th("daysPlannedOff", "หยุด/ลา")}
             {th("daysAbsent", "ขาด")}
             {th("hours", "ชั่วโมง")}
+            {showIncome && th("monthIncome", "รวมรับจริง")}
             {showMoney && MONEY_COLS.map((c) => th(c.key, c.label))}
             {showMoney && th("requests", "💖 รีเควส")}
             {showMoney && th("repeatCustomers", "🔁 ลูกค้าซ้ำ")}
@@ -118,11 +130,8 @@ export function TeamTable({
           {sorted.map((r) => (
             <tr key={r.personId} className="hover:bg-slate-50">
               <td className="px-4 py-2 font-medium whitespace-nowrap sm:px-6">
-                {linkMonth ? (
-                  <Link
-                    href={`/team/${r.personId}?month=${encodeURIComponent(linkMonth)}`}
-                    className="text-emerald-700 hover:underline"
-                  >
+                {links?.[r.personId] ? (
+                  <Link href={links[r.personId]} className="text-emerald-700 hover:underline">
                     {r.name}
                   </Link>
                 ) : (
@@ -143,6 +152,16 @@ export function TeamTable({
                 {Math.round(r.hours).toLocaleString()}
                 <span className="text-xs text-slate-400"> ({r.hoursPerDay}/วัน)</span>
               </td>
+              {showIncome && (
+                <td className="px-2 py-2 text-right font-semibold whitespace-nowrap">
+                  {/* อ่านไม่ได้/ไม่ใช่เดือนเต็ม = "—" ห้ามเป็น 0 ฿ ซึ่งอ่านเหมือนไม่ได้เงิน */}
+                  {r.monthIncome === undefined ? (
+                    <span className="font-normal text-slate-300">—</span>
+                  ) : (
+                    `${formatBaht(r.monthIncome)} ฿`
+                  )}
+                </td>
+              )}
               {showMoney &&
                 MONEY_COLS.map((c) => (
                   <td key={c.key} className="px-2 py-2 text-right whitespace-nowrap">

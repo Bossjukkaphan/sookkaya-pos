@@ -40,6 +40,14 @@ export type PersonSummary = {
   repeatCustomers: number
   /** วันหยุดตามแผน/ลา ในช่วงที่ดู (เฟส 2) — แยกจากขาดงาน */
   daysPlannedOff: number
+  /**
+   * รวมรับจริงของเดือนนั้น (เงินเดือนหลังหัก + ค่ามือ + OT + ส่วนแบ่งคอม)
+   *
+   * ไม่ได้คิดที่นี่ — หน้า /team เติมค่าที่ `v_staff_month.total_income` ส่งมา
+   * เฉพาะตอนที่ช่วงที่ดูเป็น "เดือนเต็ม" เพราะเงินเดือนเป็นก้อนรายเดือน
+   * undefined = ยังไม่รู้ (ช่วงไม่ใช่เดือนเต็ม หรืออ่านไม่ได้) ซึ่งไม่ใช่ 0
+   */
+  monthIncome?: number
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10

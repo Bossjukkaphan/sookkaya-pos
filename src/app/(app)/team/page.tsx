@@ -69,7 +69,7 @@ export default async function TeamPage({
       supabase.from("therapists").select("id, name, status").order("name"),
       supabase
         .from("staff_members")
-        .select("id, name, role, is_active, shares_package_pool")
+        .select("id, name, role, is_active, shares_package_pool, therapist_id")
         .order("sort")
         .order("name"),
       supabase
@@ -166,6 +166,50 @@ export default async function TeamPage({
   const stars = pickStars(therapistRows)
   const roleOf = new Map((staff ?? []).map((s) => [s.id, s.role]))
 
+  // รวมรับจริงรายคนของเดือนนั้น — เงินเดือน+ค่ามือ+OT+ส่วนแบ่งคอม คิดใน
+  // v_staff_month ที่เดียว ฝั่งนี้แค่เอามาแสดง
+  //
+  // อ่านเฉพาะตอนที่ช่วงที่ดูเป็น "เดือนเต็ม" เพราะเงินเดือนเป็นก้อนรายเดือน
+  // ถ้าเอายอดเดือนเต็มไปโชว์บนช่วงครึ่งเดือน ตัวเลขจะโกหก (เหมือนหน้า /team/{คน}
+  // ที่เลือกได้ทีละเดือนเต็มเท่านั้น ตั้งใจให้ต่างจากหน้านี้)
+  const monthIncomeOf = new Map<string, number>()
+  let incomeReadFailed: string | null = null
+  if (isMonthView) {
+    const { data: monthRows, error: monthErr } = await supabase
+      .from("v_staff_month")
+      .select("staff_id, total_income")
+      .eq("month", monthKeyOf(from))
+    // RLS ของ staff_pay เป็นด่านจริง (select = admin + manager) ถ้าวันหนึ่งปิดคืน
+    // แถวจะหายไปเอง — ต้องขึ้นคำอธิบาย ไม่ใช่โชว์ 0 ฿
+    if (monthErr) incomeReadFailed = monthErr.message
+    else
+      for (const r of monthRows ?? []) {
+        if (r.staff_id) monthIncomeOf.set(r.staff_id, Number(r.total_income ?? 0))
+      }
+  }
+  const showIncome = isMonthView && !incomeReadFailed
+
+  // ลิงก์หน้ารายได้รายคน — ส่งเป็นอ็อบเจกต์ค่าล้วนให้ตารางฝั่ง client
+  // (ห้ามส่งฟังก์ชันข้ามเส้น RSC — เคยทำหน้านี้พังทั้งหน้าอยู่ 3 วัน)
+  const monthKey = monthKeyOf(from)
+  const staffLinks: Record<string, string> = {}
+  for (const r of staffRows) staffLinks[r.personId] = `/team/${r.personId}?month=${monthKey}`
+
+  // หมอที่มีแถวใน staff_members (พี่บูม) ต้องไปหน้าพนักงานของตัวเอง ไม่ใช่หน้าหมอ
+  // ไม่งั้นจะมีสองหน้าที่เล่าความจริงคนละครึ่ง
+  const staffIdOfTherapist = new Map(
+    (staff ?? [])
+      .filter((x) => x.therapist_id)
+      .map((x) => [x.therapist_id as string, x.id as string])
+  )
+  const therapistLinks: Record<string, string> = {}
+  for (const r of therapistRows) {
+    const linkedStaffId = staffIdOfTherapist.get(r.personId)
+    therapistLinks[r.personId] = linkedStaffId
+      ? `/team/${linkedStaffId}?month=${monthKey}`
+      : `/team/therapist/${r.personId}?month=${monthKey}`
+  }
+
   // เงินเดือนอยู่คนละตารางเพราะ RLS · ตั้งแต่ 1 ธ.ค. 2569 ผู้จัดการ "อ่าน" ได้แล้ว
   // แต่การ์ดนี้เป็นการ์ด "แก้" ซึ่งยังเป็นของเจ้าของร้านคนเดียว (policy staff_pay_update)
   // จึงยิงเฉพาะตอนเป็น admin เพื่อไม่ให้เสียคิวรีเปล่า
@@ -242,12 +286,18 @@ export default async function TeamPage({
             สรุปวันทำงาน ผลงาน และคุณภาพบริการ — ข้อมูลจากระบบเข้างานและบิลขาย
           </p>
         </div>
-        <Link
-          href="/checkin"
-          className="rounded-full border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700"
-        >
-          ไปหน้าเข้างาน →
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/checkin"
+            className="rounded-full border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700"
+          >
+            ไปหน้าเข้างาน →
+          </Link>
+          {/* หน้านี้เป็นยอดรวมรายคน · อยากเห็นว่าวันไหนใครมาต้องไปตารางเดือน */}
+          <Link href="/attendance" className="rounded-full border px-4 py-2 text-sm">
+            ตารางเข้างานรายวัน →
+          </Link>
+        </div>
       </div>
 
       {/* เลือกช่วง: เดือนปัจจุบันเป็นค่าตั้งต้น เลื่อนเดือนหรือกรอกช่วงเองได้ */}
@@ -344,13 +394,21 @@ export default async function TeamPage({
           </p>
         </CardHeader>
         <CardContent className="px-0">
-          <TeamTable rows={therapistRows} showMoney />
+          <TeamTable rows={therapistRows} showMoney links={therapistLinks} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">🧑‍💼 พนักงาน ({staffRows.length} คน)</CardTitle>
+          <p className="text-xs text-slate-500">
+            กดชื่อเพื่อดูรายละเอียดรายเดือน ·{" "}
+            {incomeReadFailed
+              ? `อ่านรวมรับจริงไม่สำเร็จ (${incomeReadFailed}) — ซ่อนคอลัมน์ไว้ก่อน ดีกว่าโชว์ 0 ฿`
+              : showIncome
+                ? "รวมรับจริง = เงินเดือนหลังหัก + ค่ามือ + OT ที่อนุมัติแล้ว + ส่วนแบ่งคอมแพ็กเกจ"
+                : "ช่วงที่ดูไม่ใช่เดือนเต็ม จึงยังไม่โชว์รวมรับจริง — เลื่อนเป็นรายเดือนด้วยลูกศรด้านบน"}
+          </p>
         </CardHeader>
         <CardContent className="px-0">
           {staffRows.length === 0 ? (
@@ -359,9 +417,14 @@ export default async function TeamPage({
             </p>
           ) : (
             <TeamTable
-              rows={staffRows.map((r) => ({ ...r, name: `${r.name} · ${roleOf.get(r.personId) ?? ""}` }))}
-              linkMonth={monthKeyOf(from)}
+              rows={staffRows.map((r) => ({
+                ...r,
+                name: `${r.name} · ${roleOf.get(r.personId) ?? ""}`,
+                monthIncome: monthIncomeOf.get(r.personId),
+              }))}
+              links={staffLinks}
               showMoney={false}
+              showIncome={showIncome}
             />
           )}
         </CardContent>
