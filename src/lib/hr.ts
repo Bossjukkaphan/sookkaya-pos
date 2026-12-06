@@ -44,6 +44,38 @@ export type PersonSummary = {
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
+/**
+ * วันที่ถือว่า "ขาดงาน" ของคนหนึ่ง — กติกาเดียวของทั้งระบบ
+ *
+ * ขาด = วันที่ร้านเปิด อยู่ในช่วงที่คนนี้ยังทำงานอยู่จริง (ระหว่างวันแรกถึงวันสุดท้าย
+ * ที่มีแถวเข้างานในช่วงที่ดู) ไม่มีแถวเข้างาน และไม่ได้วางแผนหยุด/ลาไว้
+ *
+ * ขอบเขต "ช่วงที่ยังทำงานอยู่" สำคัญ: คนเข้าใหม่กลางเดือน (ป้าลำดวนเริ่ม 12 พ.ย. 2569)
+ * หรือคนที่ลาออกไปแล้ว ต้องไม่ถูกนับขาดในวันที่เขายังไม่มา/ไม่อยู่แล้ว
+ *
+ * ⚠️ หน้า /team (summarizeWorkdays) กับหน้า /attendance (buildAttendanceGrid)
+ * ต้องเรียกตัวนี้ทั้งคู่ ห้ามเขียนเงื่อนไขซ้ำ — ไม่งั้นสองหน้าจะบอกเลขขาดงานไม่ตรงกัน
+ */
+export function absentDates({
+  workedDates,
+  plannedOffDates,
+  openDays,
+}: {
+  workedDates: string[]
+  plannedOffDates: string[]
+  openDays: string[]
+}): string[] {
+  const worked = new Set(workedDates)
+  const sorted = [...worked].sort()
+  if (sorted.length === 0) return []
+  const firstDay = sorted[0]
+  const lastDay = sorted[sorted.length - 1]
+  const plannedOff = new Set(plannedOffDates)
+  return openDays.filter(
+    (d) => d >= firstDay && d <= lastDay && !worked.has(d) && !plannedOff.has(d)
+  )
+}
+
 export function summarizeWorkdays({
   people,
   attendance,
@@ -75,19 +107,13 @@ export function summarizeWorkdays({
     const mine = attendance.filter((a) => a.personId === person.id)
     const workedDays = new Set(mine.map((a) => a.workDate))
 
-    // ขาดงานนับเฉพาะช่วงที่คนนี้ยังทำงานอยู่จริง — คนเข้าใหม่กลางเดือนหรือ
-    // ลาออกไปแล้ว ไม่ควรถูกนับขาดในวันที่เขายังไม่มา/ไม่อยู่แล้ว
-    const sortedDays = [...workedDays].sort()
-    const firstDay = sortedDays[0]
-    const lastDay = sortedDays[sortedDays.length - 1]
+    // ขาดงาน: กติกาอยู่ใน absentDates() ที่เดียว (หน้า /attendance ใช้ตัวเดียวกัน)
     const plannedOff = new Set(plannedOffDays[person.id] ?? [])
-    const daysAbsent =
-      sortedDays.length === 0
-        ? 0
-        : openDays.filter(
-            (d) =>
-              d >= firstDay && d <= lastDay && !workedDays.has(d) && !plannedOff.has(d)
-          ).length
+    const daysAbsent = absentDates({
+      workedDates: [...workedDays],
+      plannedOffDates: [...plannedOff],
+      openDays,
+    }).length
 
     const hours = mine.reduce((sum, a) => {
       if (!a.checkedOutAt) return sum
