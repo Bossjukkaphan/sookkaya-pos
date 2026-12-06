@@ -12,6 +12,7 @@
 import {
   BadgePercent,
   BarChart3,
+  CalendarCheck,
   CalendarClock,
   Clock4,
   CreditCard,
@@ -148,6 +149,13 @@ export const NAV_SECTIONS: { title: string; links: NavLink[] }[] = [
         icon: Clock4,
         description: "ใบ OT ที่พนักงานแจ้งไว้ กดอนุมัติว่าทำจริง และสรุปยอดรายเดือน",
         minRole: "admin",
+      },
+      {
+        href: "/attendance",
+        label: "ตารางเข้างาน",
+        icon: CalendarCheck,
+        description: "ตารางเดือน ใครมาจริงวันไหน วัน OT วันหยุด และวันขาด ทุกคนในจอเดียว",
+        minRole: "manager",
       },
       {
         href: "/shifts",

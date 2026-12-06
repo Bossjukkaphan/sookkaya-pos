@@ -63,12 +63,18 @@ export default async function ShiftsPage({
             แตะช่องเพื่อสลับ: ทำงาน → หยุด → ลา — จองไลน์และหน้าทีมงานปรับตามอัตโนมัติ
           </p>
         </div>
-        <Link
-          href="/checkin"
-          className="rounded-full border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700"
-        >
-          ไปหน้าเข้างาน →
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/checkin"
+            className="rounded-full border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700"
+          >
+            ไปหน้าเข้างาน →
+          </Link>
+          {/* แผน (หน้านี้) กับของจริง (ตารางเข้างาน) เป็นสองเรื่อง ต้องเดินไปหากันได้ */}
+          <Link href="/attendance" className="rounded-full border px-4 py-2 text-sm">
+            ตารางเข้างานจริง →
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-center justify-center gap-2">
