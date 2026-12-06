@@ -1,0 +1,324 @@
+/**
+ * เทสต์ "เปิดหน้าได้จริงไหม" ของสามหน้าที่สร้าง/แก้ 6 ธ.ค. 2569
+ *
+ * ทำไมต้องมี: บั๊กที่กัดโปรเจกต์นี้หนักสุดคือหน้าเปิดไม่ได้ทั้งที่ tsc/eslint/build
+ * และเทสต์ผ่านหมด (หน้า /history 23 ก.ค. · กราฟวงกลม /expenses 5 ส.ค. ·
+ * หน้า /team พังทั้งหน้า 2–5 ธ.ค.) ด่านพวกนั้นไม่เคยเรนเดอร์หน้าจริงเลย
+ *
+ * เทสต์นี้เรียกฟังก์ชันของหน้า (server component) ด้วยข้อมูลรูปร่างเดียวกับของจริง
+ * แล้วเรนเดอร์เป็น HTML — จับการพังตอนเรนเดอร์ การอ่านค่าจาก undefined
+ * และยืนยันว่าตัวเลขที่ควรขึ้นจอขึ้นจริง
+ *
+ * ⚠️ สิ่งที่เทสต์นี้พิสูจน์ไม่ได้ (ต้องเช็กด้วยวิธีอื่นเสมอ): RLS ของฐานข้อมูลจริง
+ * เพราะ supabase ถูก mock ทั้งก้อน · และการซีเรียลไลซ์ข้าม RSC ของ Next
+ * ซึ่งจับด้วย rsc-boundary.test.ts กับการเปิดหน้าจริงบนเบราว์เซอร์
+ */
+
+import { renderToStaticMarkup } from "react-dom/server"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+const KEE = "e41fbbc3-4e23-42ba-9617-fdd2a7db0b7b"
+const BOOM_S = "eb2ba498-2f60-4316-9a53-4c422669e8bd"
+const BOOM_T = "04b172e3-e506-43d4-b56c-a4691795ae8b"
+const LAM = "e293f64a-3749-4acf-b173-f8be632040a3"
+const PAT_T = "caf6b117-7dea-4f52-b1ea-c348e7c935c8"
+const JOJO = "db8c55e0-9e75-4751-9ba9-a7df36336d4b"
+
+/** ข้อมูลจริงจากฐานข้อมูล ธ.ค. 2569 (ย่อให้พอครบเคส) */
+const DATA: Record<string, unknown[]> = {
+  therapists: [
+    { id: JOJO, name: "โจโจ้", status: "active" },
+    { id: BOOM_T, name: "บูม พาร์ตไทม์", status: "active" },
+    { id: PAT_T, name: "แพท", status: "active" },
+    { id: "resigned-1", name: "กุล", status: "resigned" },
+  ],
+  staff_members: [
+    { id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: true, started_on: null },
+    { id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: BOOM_T, shares_package_pool: true, started_on: null },
+    { id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: "2026-11-12" },
+    { id: "gone-1", name: "เค้ก", role: "ผู้ช่วยผู้จัดการ", is_active: false, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: null },
+  ],
+  attendance: [
+    { work_date: "2026-12-01", staff_id: KEE, therapist_id: null, checked_in_at: "2026-12-01T02:00:00Z", checked_out_at: "2026-12-01T13:30:00Z", created_by: null },
+    { work_date: "2026-12-01", staff_id: null, therapist_id: JOJO, checked_in_at: "2026-12-01T02:05:00Z", checked_out_at: null, created_by: null },
+    { work_date: "2026-12-01", staff_id: null, therapist_id: PAT_T, checked_in_at: "2026-12-01T02:05:00Z", checked_out_at: null, created_by: null },
+    { work_date: "2026-12-02", staff_id: BOOM_S, therapist_id: null, checked_in_at: "2026-12-02T02:00:00Z", checked_out_at: null, created_by: null },
+    { work_date: "2026-12-02", staff_id: null, therapist_id: JOJO, checked_in_at: "2026-12-02T02:00:00Z", checked_out_at: null, created_by: null },
+    { work_date: "2026-12-03", staff_id: null, therapist_id: BOOM_T, checked_in_at: "2026-12-03T02:00:00Z", checked_out_at: null, created_by: null },
+    { work_date: "2026-12-03", staff_id: KEE, therapist_id: null, checked_in_at: "2026-12-03T02:00:00Z", checked_out_at: null, created_by: null },
+    { work_date: "2026-12-04", staff_id: LAM, therapist_id: null, checked_in_at: "2026-12-04T02:00:00Z", checked_out_at: null, created_by: null },
+    { work_date: "2026-12-04", staff_id: null, therapist_id: PAT_T, checked_in_at: "2026-12-04T02:00:00Z", checked_out_at: null, created_by: null },
+    { work_date: "2026-11-10", staff_id: null, therapist_id: PAT_T, checked_in_at: "2026-11-10T02:00:00Z", checked_out_at: null, created_by: null },
+    // ป้าลำดวนมาวันที่ 4 และ 6 — คร่อมวันที่ 5 ที่ไม่มีบิลเลย ใช้ดักว่าวันแบบนั้น
+    // ถูกนับเป็นวันขาดหรือไม่
+    { work_date: "2026-12-06", staff_id: LAM, therapist_id: null, checked_in_at: "2026-12-06T02:00:00Z", checked_out_at: null, created_by: null },
+  ],
+  shift_plans: [
+    { work_date: "2026-12-01", staff_id: BOOM_S, therapist_id: null, plan: "off" },
+    { work_date: "2026-12-02", staff_id: KEE, therapist_id: null, plan: "off" },
+    { work_date: "2026-12-02", staff_id: null, therapist_id: PAT_T, plan: "leave" },
+  ],
+  v_overtime: [
+    { id: "ot-1", work_date: "2026-12-01", staff_id: KEE, staff_name: "กี้ รีเซฟชั่น", status: "approved", amount: 100, requested_by: null, note: null, decided_by: null },
+    { id: "ot-2", work_date: "2026-12-02", staff_id: BOOM_S, staff_name: "บูม รีเซฟชั่น", status: "pending", amount: 100, requested_by: null, note: null, decided_by: null },
+  ],
+  v_daily_summary: [
+    { sale_date: "2026-12-01", sessions: 8 },
+    { sale_date: "2026-12-02", sessions: 6 },
+    { sale_date: "2026-12-03", sessions: 7 },
+    { sale_date: "2026-12-04", sessions: 5 },
+    // วันที่มีแต่ใบเติมเงิน ไม่มีบิลเลย — ต้องไม่ถูกนับเป็น "วันร้านเปิด"
+    // (ไม่งั้นหน้านี้จะบอกว่าทุกคนขาด ขัดกับหน้า /team ที่นับจากบิล)
+    { sale_date: "2026-12-05", sessions: 0 },
+  ],
+  sales: [
+    { sale_date: "2026-12-01", therapist_id: JOJO, commission: 300, net_amount: 800, is_request: true, customer_id: "c1" },
+    { sale_date: "2026-12-03", therapist_id: BOOM_T, commission: 400, net_amount: 1000, is_request: false, customer_id: "c2" },
+    { sale_date: "2026-12-04", therapist_id: PAT_T, commission: 250, net_amount: 700, is_request: false, customer_id: "c1" },
+  ],
+  v_therapist_daily: [
+    { work_date: "2026-12-01", therapist_id: JOJO, sessions: 2, total_commission: 300, request_fee: 50, guarantee_amount: 200, total_income: 550, status: "ok" },
+    { work_date: "2026-12-03", therapist_id: BOOM_T, sessions: 1, total_commission: 400, request_fee: 0, guarantee_amount: 100, total_income: 500, status: "ok" },
+    { work_date: "2026-12-04", therapist_id: PAT_T, sessions: 1, total_commission: 250, request_fee: 0, guarantee_amount: 250, total_income: 500, status: "ok" },
+    { work_date: "2026-11-10", therapist_id: PAT_T, sessions: 3, total_commission: 700, request_fee: 100, guarantee_amount: 0, total_income: 800, status: "ok" },
+  ],
+  v_staff_month: [
+    { staff_id: KEE, therapist_id: null, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 16000, month_base_salary: 16000, daily_rate: 533, net_salary: 16000, salary_deduction: 0, commission: 0, ot_amount: 200, ot_days: 2, package_commission: 300, package_topups: 2, therapist_days: 0, reception_days: 24, guarantee_days: 0, shares_package_pool: true, started_on: null, total_income: 16500 },
+    { staff_id: BOOM_S, therapist_id: BOOM_T, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 15000, month_base_salary: 15000, daily_rate: 500, net_salary: 13500, salary_deduction: 1500, commission: 1600, ot_amount: 100, ot_days: 1, package_commission: 300, package_topups: 1, therapist_days: 3, reception_days: 2, guarantee_days: 1, shares_package_pool: true, started_on: null, total_income: 15500 },
+    { staff_id: LAM, therapist_id: null, name: "ป้าลำดวน", role: "แม่บ้าน", month: "2026-12-01", base_salary: 12000, month_base_salary: 12000, daily_rate: 400, net_salary: 12000, salary_deduction: 0, commission: 0, ot_amount: 0, ot_days: 0, package_commission: 0, package_topups: 0, therapist_days: 0, reception_days: 3, guarantee_days: 0, shares_package_pool: false, started_on: "2026-11-12", total_income: 12000 },
+  ],
+  staff_pay: [
+    { staff_id: KEE, base_salary: 16000 },
+    { staff_id: BOOM_S, base_salary: 15000 },
+    { staff_id: LAM, base_salary: 12000 },
+  ],
+  v_package_commission_month: [
+    { commission: 120, topups: 2, sold_amount: 4000, goes_to_pool: false, seller_kind: "therapist", seller_id: PAT_T, month: "2026-12-01", seller_name: "แพท" },
+  ],
+}
+
+/** ตารางที่ถูกสั่งให้ "อ่านไม่สำเร็จ" ในเทสต์นั้น */
+let failing = new Set<string>()
+/** ตารางที่ให้คืนลิสต์ว่าง (เลียนแบบ RLS ปิดสิทธิ์) */
+let empty = new Set<string>()
+
+type Row = Record<string, unknown>
+
+/** ตัวปลอมของ supabase-js เท่าที่หน้าเหล่านี้เรียกใช้ */
+function fakeClient() {
+  const builder = (table: string) => {
+    const rows = () =>
+      failing.has(table) || empty.has(table) ? [] : ((DATA[table] ?? []) as Row[])
+    const filters: ((r: Row) => boolean)[] = []
+    const result = () => {
+      if (failing.has(table)) return { data: null, error: { message: `อ่าน ${table} ไม่สำเร็จ` }, count: null }
+      const data = rows().filter((r) => filters.every((f) => f(r)))
+      return { data, error: null, count: data.length }
+    }
+    const api: Record<string, unknown> = {
+      select: () => api,
+      order: () => api,
+      limit: () => api,
+      eq: (col: string, v: unknown) => {
+        filters.push((r) => String(r[col] ?? "") === String(v))
+        return api
+      },
+      neq: (col: string, v: unknown) => {
+        filters.push((r) => String(r[col] ?? "") !== String(v))
+        return api
+      },
+      gte: (col: string, v: string) => {
+        filters.push((r) => String(r[col] ?? "") >= v)
+        return api
+      },
+      lte: (col: string, v: string) => {
+        filters.push((r) => String(r[col] ?? "") <= v)
+        return api
+      },
+      lt: (col: string, v: string) => {
+        filters.push((r) => String(r[col] ?? "") < v)
+        return api
+      },
+      gt: (col: string, v: number | string) => {
+        filters.push((r) =>
+          typeof v === "number" ? Number(r[col] ?? 0) > v : String(r[col] ?? "") > v
+        )
+        return api
+      },
+      maybeSingle: () => {
+        const r = result()
+        return Promise.resolve({ data: r.data?.[0] ?? null, error: r.error })
+      },
+      then: (resolve: (v: unknown) => unknown) => Promise.resolve(result()).then(resolve),
+    }
+    return api
+  }
+  return { from: (table: string) => builder(table), rpc: () => Promise.resolve({ data: null, error: null }) }
+}
+
+let role = "admin"
+
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fakeClient() }))
+vi.mock("@/lib/auth", () => ({ getMyProfile: async () => ({ id: "u1", role }) }))
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT ${to}`)
+  },
+  notFound: () => {
+    throw new Error("NOT_FOUND")
+  },
+}))
+
+async function renderPage(
+  mod: Promise<{ default: (args: never) => Promise<unknown> }>,
+  args: unknown
+): Promise<string> {
+  const Page = (await mod).default
+  const tree = await Page(args as never)
+  return renderToStaticMarkup(tree as React.ReactElement)
+}
+
+const attendancePage = (month?: string) =>
+  renderPage(import("../app/(app)/attendance/page"), {
+    searchParams: Promise.resolve(month ? { month } : {}),
+  })
+const teamPage = (from?: string, to?: string) =>
+  renderPage(import("../app/(app)/team/page"), {
+    searchParams: Promise.resolve(from ? { from, to } : {}),
+  })
+const therapistPage = (id: string, month = "2026-12-01") =>
+  renderPage(import("../app/(app)/team/therapist/[id]/page"), {
+    params: Promise.resolve({ id }),
+    searchParams: Promise.resolve({ month }),
+  })
+
+beforeEach(() => {
+  failing = new Set()
+  empty = new Set()
+  role = "admin"
+  vi.useFakeTimers()
+  // เวลาร้าน = UTC+7 · ตั้งให้ "วันนี้" = 6 ธ.ค. 2569 ตรงกับข้อมูลจริง
+  vi.setSystemTime(new Date("2026-12-06T05:00:00Z"))
+})
+
+describe("หน้าตารางเข้างาน /attendance", () => {
+  it("เรนเดอร์ได้ และโชว์คนครบทุกกลุ่มโดยพี่บูมไม่ซ้ำสองแถว", async () => {
+    const html = await attendancePage("2026-12")
+    expect(html).toContain("ตารางเข้างานจริง")
+    expect(html).toContain("กี้ รีเซฟชั่น")
+    expect(html).toContain("ป้าลำดวน")
+    expect(html).toContain("โจโจ้")
+    // หมอที่เป็นพนักงานด้วย ต้องไม่โผล่ในกลุ่มหมอ
+    expect(html).not.toContain("บูม พาร์ตไทม์")
+    expect(html).toContain("บูม รีเซฟชั่น")
+    // หมอที่ลาออกและไม่มีแถวเข้างาน ไม่ต้องโชว์
+    expect(html).not.toContain("กุล")
+    // พนักงานที่ลาออกแล้วและไม่ได้มาเดือนนี้ ไม่ต้องโชว์
+    expect(html).not.toContain("เค้ก")
+  })
+
+  it("มี OT ขึ้นในสรุปท้ายชื่อ และนับเฉพาะใบที่อนุมัติแล้ว", async () => {
+    const html = await attendancePage("2026-12")
+    expect(html).toContain("OT 1") // กี้ อนุมัติ 1 วัน
+    expect(html).toContain("วัน OT (อนุมัติแล้ว)")
+  })
+
+  it("วันที่ไม่มีบิลเลย (มีแต่ใบเติมเงิน) ต้องไม่ถูกนับเป็นวันขาด", async () => {
+    const html = await attendancePage("2026-12")
+    // ป้าลำดวนมาวันที่ 4 และ 6 · วันที่ 5 มีแต่ใบเติมเงิน ไม่มีบิล
+    // ถ้าเผลอนับวันนั้นเป็น "วันร้านเปิด" เธอจะถูกนับขาด 1 วันทันที
+    const row = html.slice(html.indexOf("ป้าลำดวน"), html.indexOf("ป้าลำดวน") + 300)
+    expect(row).toContain("มา 2")
+    expect(row).not.toContain("ขาด")
+  })
+
+  it("อ่านข้อมูลไม่สำเร็จ ต้องขึ้นกรอบแดง ไม่ใช่ตารางว่างเงียบ ๆ", async () => {
+    failing.add("attendance")
+    const html = await attendancePage("2026-12")
+    expect(html).toContain("อ่านข้อมูลไม่สำเร็จ")
+  })
+
+  it("เดือนที่ยังไม่มีข้อมูลเลย ก็เรนเดอร์ได้ ไม่พัง", async () => {
+    const html = await attendancePage("2027-03")
+    expect(html).toContain("ตารางเข้างานจริง")
+  })
+
+  it("เดือนในพารามิเตอร์ที่ไม่ถูกรูปแบบ ต้องตกไปใช้เดือนปัจจุบัน ไม่พัง", async () => {
+    const html = await attendancePage("2026-13")
+    expect(html).toContain("ธันวาคม")
+  })
+
+  it("บัญชีพนักงานทั่วไปเข้าไม่ได้", async () => {
+    role = "staff"
+    await expect(attendancePage("2026-12")).rejects.toThrow("REDIRECT /")
+  })
+})
+
+describe("หน้าทีมงาน /team", () => {
+  it("เรนเดอร์ได้ และโชว์รวมรับจริงรายคนของเดือนนั้น", async () => {
+    const html = await teamPage()
+    expect(html).toContain("ทีมงาน")
+    expect(html).toContain("รวมรับจริง")
+    expect(html).toContain("16,500")
+    expect(html).toContain("15,500")
+    expect(html).toContain("12,000")
+  })
+
+  it("ชื่อหมอกดได้ · หมอที่เป็นพนักงานด้วยลิงก์ไปหน้าฝั่งพนักงาน", async () => {
+    const html = await teamPage()
+    expect(html).toContain(`/team/therapist/${JOJO}?month=2026-12-01`)
+    // บูม: ลิงก์ของโปรไฟล์หมอต้องชี้ไปหน้าพนักงาน ไม่ใช่หน้าหมอ
+    expect(html).not.toContain(`/team/therapist/${BOOM_T}`)
+    expect(html).toContain(`/team/${BOOM_S}?month=2026-12-01`)
+  })
+
+  it("ช่วงที่ไม่ใช่เดือนเต็ม ต้องไม่โชว์รวมรับจริง (และไม่โชว์ 0 ฿)", async () => {
+    const html = await teamPage("2026-12-01", "2026-12-15")
+    expect(html).toContain("ไม่ใช่เดือนเต็ม")
+    // หัวคอลัมน์ต้องไม่มี (คำอธิบายใต้หัวตารางพูดถึงคำนี้ได้ จึงเช็กเฉพาะหัวคอลัมน์)
+    expect(html).not.toContain(">รวมรับจริง<")
+  })
+
+  it("อ่านรวมรับจริงไม่สำเร็จ ต้องซ่อนคอลัมน์พร้อมบอกเหตุผล", async () => {
+    failing.add("v_staff_month")
+    const html = await teamPage()
+    expect(html).toContain("อ่านรวมรับจริงไม่สำเร็จ")
+    expect(html).not.toContain(">รวมรับจริง<")
+  })
+
+  it("ผู้จัดการเปิดได้ และไม่เห็นการ์ดแก้เงินเดือน", async () => {
+    role = "manager"
+    const html = await teamPage()
+    expect(html).toContain("รวมรับจริง")
+    expect(html).not.toContain("เงินเดือนตั้งต้นพนักงานประจำ")
+  })
+})
+
+describe("หน้าค่ามือรายคนของหมอ /team/therapist/[id]", () => {
+  it("เรนเดอร์ได้ และโชว์ค่ามือจาก view ไม่ใช่คอมในบิล", async () => {
+    const html = await therapistPage(PAT_T)
+    expect(html).toContain("แพท")
+    expect(html).toContain("ค่ามือรวมเดือนนี้")
+    expect(html).toContain("500") // total_income ของวันที่ 4
+    expect(html).toContain("ใช้ประกัน 500")
+  })
+
+  it("หมอที่เป็นพนักงานด้วย ต้องมีทางไปหน้าฝั่งพนักงาน", async () => {
+    const html = await therapistPage(BOOM_T)
+    expect(html).toContain(`/team/${BOOM_S}?month=2026-12-01`)
+  })
+
+  it("เดือนก่อน 1 ธ.ค. 69 คอมแพ็กเกจฝั่งหมอต้องไม่โชว์ตัวเลข", async () => {
+    const html = await therapistPage(PAT_T, "2026-11-01")
+    expect(html).toContain("ก่อน 1 ธ.ค. 69")
+  })
+
+  it("ไม่มีหมอคนนี้ → notFound", async () => {
+    await expect(therapistPage("ไม่มีจริง")).rejects.toThrow("NOT_FOUND")
+  })
+
+  it("บัญชีพนักงานทั่วไปเข้าไม่ได้", async () => {
+    role = "staff"
+    await expect(therapistPage(PAT_T)).rejects.toThrow("REDIRECT /")
+  })
+})

@@ -101,7 +101,18 @@ export default async function AttendancePage({
       .lte("work_date", to),
     // วันที่ร้านเปิด = วันที่มีบิล · อ่านจาก view รายวัน (วันละแถว) ไม่ใช่บิลดิบ
     // เพื่อไม่ต้องเสี่ยงกับเพดานแถวของ PostgREST
-    supabase.from("v_daily_summary").select("sale_date").gte("sale_date", from).lte("sale_date", to),
+    //
+    // ⚠️ ต้องกรอง sessions > 0 ด้วย: v_daily_summary เป็น FULL JOIN ของบิล +
+    // ใบเติมเงิน + เงินที่รับเข้า วันที่มีแต่ใบเติมเงินหรือมีแต่เงินเข้าของบิลเก่า
+    // ก็มีแถวในนี้ทั้งที่ไม่มีบิลเลย · หน้า /team นับวันร้านเปิดจาก distinct
+    // sale_date ของตาราง sales ถ้าที่นี่ไม่กรอง สองหน้าจะบอกเลข "ขาดงาน"
+    // ไม่ตรงกันในวันแบบนั้น (ยังไม่เคยเกิดใน 96 วันที่ผ่านมา แต่เกิดได้)
+    supabase
+      .from("v_daily_summary")
+      .select("sale_date, sessions")
+      .gt("sessions", 0)
+      .gte("sale_date", from)
+      .lte("sale_date", to),
   ])
 
   // อ่านไม่สำเร็จต้องไม่กลายเป็น "ทุกคนขาดทั้งเดือน" เงียบ ๆ
