@@ -1134,6 +1134,61 @@ export type Database = {
           },
         ]
       }
+      pos_reconcile_recipients: {
+        Row: {
+          created_at: string
+          is_active: boolean
+          label: string
+          line_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          is_active?: boolean
+          label: string
+          line_user_id: string
+        }
+        Update: {
+          created_at?: string
+          is_active?: boolean
+          label?: string
+          line_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pos_reconcile_recipients_line_user_id_fkey"
+            columns: ["line_user_id"]
+            isOneToOne: true
+            referencedRelation: "line_accounts"
+            referencedColumns: ["line_user_id"]
+          },
+        ]
+      }
+      pos_reconcile_reports: {
+        Row: {
+          created_at: string
+          issues: Json
+          report_date: string
+          service_count: number | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          issues?: Json
+          report_date: string
+          service_count?: number | null
+          status: string
+        }
+        Update: {
+          created_at?: string
+          issues?: Json
+          report_date?: string
+          service_count?: number | null
+          status?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string
