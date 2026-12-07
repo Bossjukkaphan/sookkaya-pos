@@ -3,6 +3,9 @@ import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
 import { formatBaht } from "@/lib/constants"
+import { cardFeeLabel } from "@/lib/card-fee"
+import { MONEY_INFO } from "@/lib/money-info"
+import { InfoDot } from "@/components/info-dot"
 import { todayInShopTz } from "@/lib/datetime"
 import { isMonthIncomplete } from "@/lib/finance"
 import {
@@ -43,14 +46,13 @@ export default async function FinancePage({
       ? `${mYear + 1}-01-01`
       : `${mYear}-${String(mMonth + 1).padStart(2, "0")}-01`
 
-  const [{ data: plRows }, { data: targetSetting }, { data: payoutRows }] =
+  const [{ data: plRows }, { data: settingRows }, { data: payoutRows }] =
     await Promise.all([
       supabase.from("v_monthly_pl").select("*").order("month"),
       supabase
         .from("settings")
-        .select("value")
-        .eq("key", "monthly_target")
-        .maybeSingle(),
+        .select("key, value")
+        .in("key", ["monthly_target", "credit_card_fee_pct"]),
       // ผู้ท้าชิงงวดค่ามือของเดือนนี้ — กรองหยาบที่ DB แล้วตัดสินจริงด้วยกติกากลาง
       supabase
         .from("expenses")
@@ -87,6 +89,12 @@ export default async function FinancePage({
   const onetimeCost = n(selected?.onetime_cost)
   const nonPayrollExpense = expenseTotal - payrollPaid
 
+  // ค่าธรรมเนียมบัตรเครดิต — view คิดมาให้แล้วจากยอดรูดบัตรจริง ไม่ได้อยู่ในตารางรายจ่าย
+  // จึงต้องโชว์เป็นบรรทัดของตัวเอง และนับรวมในฐานของโครงสร้างรายจ่าย
+  const cardFee = n(selected?.card_fee)
+  const cardCharged = n(selected?.card_charged)
+  const costBase = expenseTotal + cardFee
+
   // เดือนก่อนหน้าที่มีข้อมูลจริง (สูงสุด 3 เดือน) ใช้เทียบว่าเดือนนี้บันทึกรายจ่ายครบหรือยัง
   const precedingFixedCosts = rows.filter((r) => r.month < month).slice(-3).map((r) => n(r.fixed_cost))
   const incomplete = isMonthIncomplete(fixedCost, precedingFixedCosts)
@@ -95,7 +103,11 @@ export default async function FinancePage({
       ? precedingFixedCosts.reduce((s, v) => s + v, 0) / precedingFixedCosts.length
       : 0
 
-  const target = Number(targetSetting?.value ?? 0)
+  const settings = Object.fromEntries(
+    (settingRows ?? []).map((r) => [r.key, r.value ?? ""])
+  )
+  const target = Number(settings.monthly_target ?? 0)
+  const feeLabel = cardFeeLabel(settings.credit_card_fee_pct)
   const targetPct = target > 0 ? (netRevenue / target) * 100 : 0
   const targetRemaining = target - netRevenue
 
@@ -158,6 +170,7 @@ export default async function FinancePage({
           <CardContent className="space-y-2">
             <Line label="รายได้สุทธิ" value={netRevenue} />
             <Line label="รายจ่ายรวม" value={-expenseTotal} />
+            <Line label={`ค่าธรรมเนียมบัตรเครดิต ${feeLabel}`} value={-cardFee} info={MONEY_INFO.cardFee} />
             <Total label="กำไรเงินสด" value={profitCash} />
           </CardContent>
         </Card>
@@ -169,6 +182,7 @@ export default async function FinancePage({
             <Line label="รายได้สุทธิ" value={netRevenue} />
             <Line label="ค่ามือหมอ" value={-commissionCost} />
             <Line label="รายจ่ายอื่น (ไม่รวมค่ามือที่จ่ายจริงแล้ว)" value={-nonPayrollExpense} />
+            <Line label={`ค่าธรรมเนียมบัตรเครดิต ${feeLabel}`} value={-cardFee} info={MONEY_INFO.cardFee} />
             <Total label="กำไรเชิงบัญชี" value={profitAccrual} />
           </CardContent>
         </Card>
@@ -213,7 +227,7 @@ export default async function FinancePage({
                 <tr>
                   <th className="px-3 py-2 text-left">เดือน</th>
                   <th className="px-3 py-2 text-right">รายได้</th>
-                  <th className="px-3 py-2 text-right">รายจ่าย</th>
+                  <th className="px-3 py-2 text-right">รายจ่าย+ค่าธรรมเนียม</th>
                   <th className="px-3 py-2 text-right">กำไรเงินสด</th>
                 </tr>
               </thead>
@@ -221,7 +235,9 @@ export default async function FinancePage({
                 {last6.map((r) => {
                   const isSelected = r.month === month
                   const rowRevenue = n(r.net_revenue)
-                  const rowExpense = n(r.expense_total)
+                  // รวมค่าธรรมเนียมบัตรไว้ในคอลัมน์รายจ่าย ไม่งั้น รายได้ − รายจ่าย
+                  // จะไม่เท่ากำไรในแถวเดียวกัน แล้วคนอ่านจะคิดว่าตารางคำนวณผิด
+                  const rowExpense = n(r.expense_total) + n(r.card_fee)
                   const rowProfit = n(r.profit_cash)
                   return (
                     <tr key={r.month} className={isSelected ? "bg-emerald-50 font-semibold" : undefined}>
@@ -257,18 +273,29 @@ export default async function FinancePage({
             <ExpenseBreakdownRow
               label="คงที่ (ค่าเช่า เงินเดือนประจำ)"
               amount={fixedCost}
-              total={expenseTotal}
+              total={costBase}
             />
             <ExpenseBreakdownRow
               label="ผันแปร (ค่ามือ วัสดุตามงาน)"
               amount={variableCost}
-              total={expenseTotal}
+              total={costBase}
             />
             <ExpenseBreakdownRow
               label="ครั้งเดียว (ซื้อของ ซ่อมแซม)"
               amount={onetimeCost}
-              total={expenseTotal}
+              total={costBase}
             />
+            <ExpenseBreakdownRow
+              label={`ค่าธรรมเนียมบัตรเครดิต ${feeLabel}`}
+              amount={cardFee}
+              total={costBase}
+            />
+            {cardCharged > 0 && (
+              <p className="pt-1 text-xs text-slate-500">
+                เดือนนี้ลูกค้ารูดบัตร {formatBaht(cardCharged)} ฿ (รวมบิลและเติมเงินสมาชิก) ธนาคารหัก{" "}
+                {feeLabel} = {formatBaht(cardFee)} ฿ · ระบบคิดเองจากยอดจริง ไม่ต้องคีย์
+              </p>
+            )}
           </CardContent>
         </Card>
       )}
@@ -280,11 +307,26 @@ export default async function FinancePage({
   )
 }
 
-function Line({ label, value }: { label: string; value: number }) {
+function Line({
+  label,
+  value,
+  info,
+}: {
+  label: string
+  value: number
+  /** คำอธิบายใต้จุด i — ใส่เฉพาะบรรทัดที่คนอ่านอาจไม่รู้ว่าเลขมาจากไหน */
+  info?: string
+}) {
+  // -0 เกิดจาก -value ตอน value เป็น 0 (เช่น เดือนที่ไม่มียอดรูดบัตรเลย)
+  // Intl พิมพ์ออกมาเป็น "-0" ซึ่งดูเหมือนจอพัง
+  const shown = Object.is(value, -0) ? 0 : value
   return (
     <div className="flex justify-between gap-2 text-sm">
-      <span className="text-slate-600">{label}</span>
-      <span className={value < 0 ? "text-red-700" : "font-medium"}>{formatBaht(value)} ฿</span>
+      <span className="text-slate-600">
+        {label}
+        {info && <InfoDot text={info} />}
+      </span>
+      <span className={shown < 0 ? "text-red-700" : "font-medium"}>{formatBaht(shown)} ฿</span>
     </div>
   )
 }

@@ -246,15 +246,50 @@ export async function saveExpenseCostType(
 
 /* ---------------- ตั้งค่าทั่วไป ---------------- */
 
+/**
+ * ช่องตั้งค่าที่ view ใน SQL เอาไป cast เป็นตัวเลข — ต้องกันค่าขยะที่นี่
+ *
+ * saveSetting เขียนลงตาราง settings ตรง ๆ โดยไม่เคยตรวจอะไรเลย ถ้าพิมพ์ผิดเป็นข้อความ
+ * `value::numeric` ใน view จะพังทั้ง view:
+ *   · credit_card_fee_pct → v_card_fee_daily → v_monthly_pl → หน้า /finance ล่มทั้งหน้า
+ *   · min_commission_guarantee → v_therapist_daily → ค่ามือหมอทั้งระบบล่ม
+ * ทั้งสอง view มีตัวกันของตัวเอง (หรือควรจะมี) แต่ตัวกันทำให้เลขเงียบ ๆ กลับไปเป็นค่าตั้งต้น
+ * ซึ่งไม่ใช่เลขที่คนกรอกเห็น — จึงต้องไม่ให้ค่าขยะเข้าไปตั้งแต่แรก
+ *
+ * ว่างก็ไม่ให้ผ่าน: ของเดิมว่างแล้ว view พัง ไม่ใช่ "ไม่กำหนด"
+ */
+const NUMERIC_SETTINGS: Record<string, { label: string; max: number }> = {
+  credit_card_fee_pct: { label: "ค่าธรรมเนียมบัตรเครดิต (%)", max: 100 },
+  min_commission_guarantee: { label: "ประกันค่ามือขั้นต่ำ (บาท/วัน)", max: 100000 },
+}
+
 export async function saveSetting(key: string, value: string): Promise<ActionResult> {
+  const rule = NUMERIC_SETTINGS[key]
+  const text = value.trim()
+  if (rule) {
+    // regex ชุดเดียวกับที่ view ใช้ — ตัวเลขล้วน ทศนิยมได้ ติดลบไม่ได้
+    if (!/^\d+(\.\d+)?$/.test(text)) {
+      return { ok: false, error: `${rule.label} ต้องเป็นตัวเลขไม่ติดลบ` }
+    }
+    if (Number(text) > rule.max) {
+      return { ok: false, error: `${rule.label} ต้องไม่เกิน ${rule.max}` }
+    }
+  }
+  // ช่องตัวเลขเก็บแบบตัดช่องว่างแล้ว ช่องอื่นเก็บตามที่พิมพ์ (เช่น ชื่อร้านมีช่องว่างได้)
+  const toSave = rule ? text : value
+
   const supabase = await createClient()
   const { error } = await supabase
     .from("settings")
-    .upsert({ key, value }, { onConflict: "key" })
+    .upsert({ key, value: toSave }, { onConflict: "key" })
 
   if (error) return fail(error)
   updateTag("settings")
   refresh()
+  // อัตราค่าธรรมเนียมบัตรเปลี่ยน กำไรทุกเดือนในหน้าการเงินเปลี่ยนตามทันที
+  revalidatePath("/finance")
+  revalidatePath("/finance/unit-economics")
+  revalidatePath("/reports")
   return { ok: true }
 }
 

@@ -61,6 +61,16 @@ export const REQUEST_FEE = 40
  */
 export const PRIVATE_ROOM_FEE = 100
 
+/**
+ * ค่าธรรมเนียมบัตรเครดิตที่ธนาคารหักร้าน (%) — ค่าตั้งต้นเท่านั้น
+ * ค่าที่ใช้จริงอยู่ใน settings key `credit_card_fee_pct` และสูตรคิดเงินอยู่ใน
+ * view v_card_fee_daily ที่เดียว (สูตรเงินห้ามอยู่ใน TS)
+ *
+ * ใช้เฉพาะช่องทาง 'บัตรเครดิต' — QR Code / เงินสด / E-Wallet ไม่มีค่าธรรมเนียม
+ * ถ้าวันหนึ่งช่องทางอื่นมีค่าธรรมเนียมด้วย ต้องแก้ที่ view ไม่ใช่เพิ่มเลขตรงนี้
+ */
+export const DEFAULT_CARD_FEE_PCT = 2
+
 export function formatBaht(amount: number): string {
   return new Intl.NumberFormat("th-TH", {
     minimumFractionDigits: 0,

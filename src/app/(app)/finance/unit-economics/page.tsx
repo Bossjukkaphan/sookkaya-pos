@@ -40,7 +40,10 @@ export default async function UnitEconomicsPage({
 
   const netRevenue = n(plRows?.net_revenue)
   const sessions = n(plRows?.sessions)
-  const variableCost = n(plRows?.variable_cost)
+  // ค่าธรรมเนียมบัตรเครดิตเป็นต้นทุนผันแปรตามยอดขายจริง ๆ (ขายมากก็รูดบัตรมาก)
+  // ถ้าไม่รวม กำไรต่อเซสชันและจุดคุ้มทุนจะดูดีกว่าความจริง
+  // view คิดมาให้แล้ว ไม่ได้อยู่ในตารางรายจ่ายจึงต้องบวกเองที่นี่
+  const variableCost = n(plRows?.variable_cost) + n(plRows?.card_fee)
   const fixedCost = n(plRows?.fixed_cost)
   const onetimeCost = n(plRows?.onetime_cost)
 

@@ -118,6 +118,7 @@ export default async function ReportsPage({
     { data: promos },
     { data: promoAliases },
     { data: paymentLines },
+    { data: cardFeeRows },
   ] = await Promise.all([
       supabase
         .from("v_daily_summary")
@@ -143,6 +144,12 @@ export default async function ReportsPage({
         .select("bill_key, method, amount")
         .gte("received_date", from)
         .lte("received_date", to),
+      // ค่าธรรมเนียมบัตรเครดิตของช่วงนี้ — สูตรอยู่ใน view ที่เดียว ห้ามคูณ % เองในหน้านี้
+      supabase
+        .from("v_card_fee_daily")
+        .select("fee_date, card_charged, card_fee")
+        .gte("fee_date", from)
+        .lte("fee_date", to),
     ])
 
   const rows = sales ?? []
@@ -220,6 +227,13 @@ export default async function ReportsPage({
   // แต่ละช่องทางต้องบอกด้วยว่ามาจากบิลเท่าไร ขายแพ็กเกจเท่าไร — ยอดรวมก้อนเดียว
   // กระทบยอดกับสลิปไม่ได้ (ยอด QR ก้อนหนึ่งเป็นค่าบริการปนกับค่าแพ็กเกจเสมอ)
   const cashIn = cashInBreakdown(paymentLines ?? [], topups ?? [])
+  // เงินเข้าบัญชีด้านบนคือยอดที่เก็บจากลูกค้า ธนาคารหักค่าธรรมเนียมบัตรออกก่อนโอนเข้าบัญชี
+  // จึงโชว์สองเลขคู่กัน ไม่ไปแก้เลขเงินเข้าเดิม (เลขนั้นใช้กระทบยอดกับ ThaiHand อยู่)
+  const cardFeeTotal = (cardFeeRows ?? []).reduce((sum, r) => sum + Number(r.card_fee ?? 0), 0)
+  const cardChargedTotal = (cardFeeRows ?? []).reduce(
+    (sum, r) => sum + Number(r.card_charged ?? 0),
+    0
+  )
   // ขายแพ็กเกจสมาชิกในช่วงนี้ แยกช่องทาง/ระดับ — ตัวแปรที่เหวี่ยงกระแสเงินสดแรงที่สุดของร้าน
   const topupMix = topupBreakdown(topups ?? [])
 
@@ -569,6 +583,26 @@ export default async function ReportsPage({
                 <span className="tabular-nums">
                   {formatBaht(cashIn.billsTotal)} · {formatBaht(cashIn.topupsTotal)}
                 </span>
+              </div>
+            )}
+            {cardChargedTotal > 0 && (
+              <div className="space-y-1 border-t pt-1.5">
+                <div className="flex justify-between text-sm">
+                  <span className="flex items-center gap-1 text-slate-600">
+                    หักค่าธรรมเนียมบัตรเครดิต
+                    <InfoDot text={MONEY_INFO.cardFee} />
+                  </span>
+                  <span className="font-medium text-red-700">
+                    −{formatBaht(cardFeeTotal)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm font-semibold">
+                  <span className="text-slate-700">เงินเข้าสุทธิที่ธนาคารโอนให้</span>
+                  <span>{formatBaht(cashInTotal - cardFeeTotal)}</span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  จากยอดรูดบัตร {formatBaht(cardChargedTotal)} ในช่วงนี้
+                </p>
               </div>
             )}
           </div>

@@ -124,6 +124,15 @@ with expected(check_name, expected_value) as (values
   ('credit_used_without_allocation', 1),
   -- ห้ามหักเกินยอดที่ใบนั้นมี — ใบติดลบ = จ่ายบริการด้วยเครดิตที่ไม่เคยมีอยู่
   ('topup_allocated_over_balance', 0),
+  -- ── ค่าธรรมเนียมบัตรเครดิต (7 ธ.ค. 2569) ──
+  -- ค่าธรรมเนียมใน view ต้องเท่ากับ % × ยอดรูดบัตรจริงทุกวัน คิดด้วยสูตรเดียวกันซ้ำอีกครั้ง
+  -- จากข้อมูลดิบ (บรรทัดรับเงินของบิล + ใบเติมเงินสมาชิก) ถ้าไม่ตรงแปลว่านิยาม view
+  -- หลุดจากข้อมูลจริง — เช่น ลืมนับฝั่งเติมเงิน ซึ่งเป็นก้อนใหญ่กว่าฝั่งบิลเกือบเท่าตัว
+  ('card_fee_mismatch', 0),
+  -- ห้ามมีใครคีย์ค่าธรรมเนียมบัตรเข้าตารางรายจ่ายซ้ำกับที่ระบบคิดเอง ไม่งั้นหักสองรอบ
+  -- (ของเดิมไม่ซ้ำ: "ค่าเครื่องรูดบัตร EDC" กับ "ค่าซิมเครื่องรูดบัตร" เป็นค่าอุปกรณ์ คนละก้อน
+  --  จึงเจาะจงจับคำว่า "ธรรมเนียม" คู่กับ "บัตร" เท่านั้น)
+  ('card_fee_double_recorded', 0),
   ('commission_2026_06',  140415),
   ('expenses_fixed_06',   104648),
   -- Excel เดิมไม่มีงวด "ค่ามือพนักงานนวด 1-10/6/69" 42,935 บาท — เจ้าของร้านยืนยัน
@@ -139,13 +148,24 @@ with expected(check_name, expected_value) as (values
   ('expenses_variable_06',170478),
   ('expenses_onetime_06',  50720),
   -- เฟส 2: กำไรสุทธิแบบ Excel (รายได้ที่รับรู้ − รายจ่ายที่จ่ายจริงทั้งหมด)
+  --
+  -- ⚠️ 7 ธ.ค. 2569 สูตรกำไรเปลี่ยนโดยเจตนา: หักค่าธรรมเนียมบัตรเครดิต 2% เพิ่มเข้าไป
+  -- (migration 20261207100000_credit_card_fee.sql) ธนาคารหักเงินก้อนนี้มาตลอดแต่ไม่มีใคร
+  -- เคยบันทึก ชีท Excel จึงไม่เคยรู้เรื่องนี้เลย — ค่าคาดหวังสี่ตัวข้างล่างจึงเป็น
+  -- "เลขเดิมจาก Excel − ค่าธรรมเนียมบัตรของเดือนนั้น" ไม่ใช่การแก้เลขให้ FAIL กลายเป็น PASS
+  -- ตรวจแล้วว่าส่วนต่างเท่ากับค่าธรรมเนียมเป๊ะทุกเดือน ไม่มีอะไรอื่นแฝงมา:
+  --   มี.ค. ไม่มียอดรูดบัตรเลย     −107,695 → −107,695 (ไม่เปลี่ยน)
+  --   เม.ย. ค่าธรรมเนียม 1,095.20   −70,428 →  −71,524
+  --   พ.ค. ค่าธรรมเนียม 1,893.40   −32,154 →  −34,048
+  --   มิ.ย. ค่าธรรมเนียม 2,947.67    21,172 →   18,224
+  --   ytd ถึง มิ.ย. รวมสามเดือน 5,936.27  −189,106 → −195,042
   ('profit_cash_2026_03', -107695),
-  ('profit_cash_2026_04',  -70428),
+  ('profit_cash_2026_04',  -71524),
   -- 5/8/2569 กระทบยอด พ.ค. กับ Paypers พบตกหล่น 4,548 (ค่าซักผ้าลอนดรี้ยู 2,500 · กราฟิก 1,000
   -- · ขนมลูกค้า 850+178 · SUKHUMVIT CITY MALL 20) กำไร พ.ค. −27,606 → −32,154
   -- migration 20260805210000_backfill_may_expenses_from_paypers.sql
-  ('profit_cash_2026_05',  -32154),
-  ('profit_cash_2026_06',   21172),
+  ('profit_cash_2026_05',  -34048),
+  ('profit_cash_2026_06',   18224),
   -- เฟส 3: การจับคู่ชื่อโปรโมชั่น — ตรวจเฉพาะข้อมูลถึง 19 ก.ค. ซึ่งเป็นข้อมูลที่ import มา
   -- ถ้าตัวเลขเหล่านี้ตก แปลว่า alias หลุดหรือ promo_key เปลี่ยนพฤติกรรม
   -- Happy Hours เคยรายงานได้แค่ 38 เพราะพนักงานพิมพ์ชื่อไว้ 8 แบบ
@@ -156,8 +176,9 @@ with expected(check_name, expected_value) as (values
   -- รอบ 1 หน้าภาพรวม: ยอดสะสมต้นปีถึง มิ.ย. (ก.ค. ยังขยับทุกวัน จึงไม่เอามาตรวจ)
   ('ytd_net_revenue_2026_06',  1124141),
   -- ตามงวดค่ามือ 42,935 + รายจ่ายจาก Paypers ที่ Excel ตกหล่น (มิ.ย. 24,884 · พ.ค. 4,548)
+  -- + ค่าธรรมเนียมบัตรเครดิตของ เม.ย.-มิ.ย. 5,936.27 (ดูหมายเหตุกลุ่ม profit_cash ข้างบน)
   -- (ดูหมายเหตุ expenses_variable_06 และ profit_cash_2026_05)
-  ('ytd_profit_cash_2026_06',  -189106),
+  ('ytd_profit_cash_2026_06',  -195042),
   -- ข้อนี้ไม่ใช่ตัวเลขเงิน แต่เป็นกับดักที่เคยติดมาแล้ว:
   -- `create or replace view` ล้าง reloptions ทิ้ง ทำให้ security_invoker หลุด
   -- view กลับเป็น SECURITY DEFINER แล้วพนักงาน staff ยิง REST API อ่านกำไรทั้งร้านได้
@@ -841,6 +862,39 @@ actual(check_name, actual_value) as (
   select 'topup_allocated_over_balance', count(*)
   from public.v_topup_balances b
   where b.remaining < 0
+
+  union all
+  -- คิดค่าธรรมเนียมใหม่จากข้อมูลดิบแล้วเทียบกับ view วันต่อวัน
+  select 'card_fee_mismatch', count(*)
+  from (
+    select c.fee_date, sum(c.amount) as charged
+    from (
+      select p.received_date as fee_date, p.amount
+      from public.v_bill_payments p
+      where p.method = 'บัตรเครดิต'
+      union all
+      select t.topup_date, t.cash_received
+      from public.member_topups t
+      where t.payment_method = 'บัตรเครดิต'
+    ) c
+    group by c.fee_date
+  ) raw
+  join public.v_card_fee_daily v on v.fee_date = raw.fee_date
+  where v.card_charged <> raw.charged
+     or v.card_fee <> round(
+          raw.charged * coalesce(
+            (select case when s.value ~ '^[0-9]+(\.[0-9]+)?$' then s.value::numeric end
+               from public.settings s where s.key = 'credit_card_fee_pct'),
+            2
+          ) / 100, 2)
+
+  union all
+  -- รายจ่ายที่คีย์มือแล้วหน้าตาเหมือนค่าธรรมเนียมบัตร = ถูกหักสองรอบ
+  select 'card_fee_double_recorded', count(*)
+  from public.expenses e
+  where (e.item ilike '%ธรรมเนียม%' or coalesce(e.notes, '') ilike '%ธรรมเนียม%')
+    and (e.item ilike '%บัตร%' or coalesce(e.notes, '') ilike '%บัตร%'
+         or e.item ilike '%เครดิต%' or coalesce(e.notes, '') ilike '%เครดิต%')
 )
 select
   e.check_name,

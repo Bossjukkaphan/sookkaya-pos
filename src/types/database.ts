@@ -1986,6 +1986,15 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      v_card_fee_daily: {
+        Row: {
+          card_charged: number | null
+          card_fee: number | null
+          fee_date: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_commission_daily: {
         Row: {
           commission: number | null
@@ -2066,6 +2075,8 @@ export type Database = {
       }
       v_monthly_pl: {
         Row: {
+          card_charged: number | null
+          card_fee: number | null
           cash_in: number | null
           commission_cost: number | null
           expense_total: number | null
