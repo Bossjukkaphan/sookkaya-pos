@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest"
+
+import { msgPosReconcile, parseReconcileReport } from "./pos-reconcile"
+
+const issue = {
+  date: "2026-12-07",
+  time: "18:00",
+  customer: "ฮันฮัน",
+  amount: 750,
+  topic: "ช่องทางชำระเงิน",
+  sookkaya: "QR Code",
+  thaihand: "บัตรเครดิต",
+}
+const row = (status: string, issues: unknown, service_count: number | null = 23) => ({
+  status,
+  service_count,
+  issues,
+})
+
+describe("parseReconcileReport", () => {
+  it("รับผลตรงกันและไม่ตรงกัน", () => {
+    expect(parseReconcileReport(row("match", []))?.status).toBe("match")
+    expect(parseReconcileReport(row("mismatch", [issue]))?.issues).toHaveLength(1)
+  })
+  it("ข้อมูลขัดกันหรือไม่ครบ ต้องไม่กลายเป็นตรงกัน", () => {
+    expect(parseReconcileReport(row("match", [issue]))).toBeNull()
+    expect(parseReconcileReport(row("mismatch", []))).toBeNull()
+    expect(parseReconcileReport(row("match", [], null))).toBeNull()
+    expect(parseReconcileReport(row("match", null))).toBeNull()
+    expect(parseReconcileReport(row("อื่น", []))).toBeNull()
+    expect(parseReconcileReport(row("mismatch", [{ ...issue, thaihand: "" }]))).toBeNull()
+  })
+  it("ตัดฟิลด์แปลกปลอมเช่นเบอร์โทรทิ้ง", () => {
+    const r = parseReconcileReport(row("mismatch", [{ ...issue, phone: "0900000000" }]))
+    expect(msgPosReconcile("2026-12-07", r)).not.toContain("0900000000")
+  })
+})
+
+describe("msgPosReconcile", () => {
+  it("ตรงกัน = สั้น", () => {
+    const m = msgPosReconcile("2026-12-07", parseReconcileReport(row("match", [])))
+    expect(m).toContain("ตรงกันทั้ง 23 รายการ")
+  })
+  it("ไม่ตรง = บอกสองฝั่งครบ", () => {
+    const m = msgPosReconcile("2026-12-07", parseReconcileReport(row("mismatch", [issue])))
+    for (const s of ["1 จุด", "18:00 · ฮันฮัน · 750 บาท", "SOOKKAYA: QR Code", "Thaihand: บัตรเครดิต"])
+      expect(m).toContain(s)
+  })
+  it("ไม่มีผลหรือตรวจล้มเหลว ห้ามบอกว่าตรงกัน", () => {
+    for (const r of [null, parseReconcileReport(row("failed", [], null))]) {
+      const m = msgPosReconcile("2026-12-07", r)
+      expect(m).toContain("ไม่สำเร็จ")
+      expect(m).not.toContain("✅")
+    }
+  })
+  it("จุดต่างเยอะยังไม่เกินเพดานของ LINE", () => {
+    const long = { ...issue, topic: "ก".repeat(500), customer: "ข".repeat(500) }
+    const m = msgPosReconcile("2026-12-07", parseReconcileReport(row("mismatch", Array(40).fill(long))))
+    expect(m).toContain("และอีก 30 จุด")
+    expect(m.length).toBeLessThan(5000)
+  })
+})
