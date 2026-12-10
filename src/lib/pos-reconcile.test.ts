@@ -43,8 +43,20 @@ describe("msgPosReconcile", () => {
   })
   it("ไม่ตรง = บอกสองฝั่งครบ", () => {
     const m = msgPosReconcile("2026-12-07", parseReconcileReport(row("mismatch", [issue])))
-    for (const s of ["1 จุด", "18:00 · ฮันฮัน · 750 บาท", "SOOKKAYA: QR Code", "Thaihand: บัตรเครดิต"])
+    for (const s of ["วันนี้ 23 รายการ · รบกวนแก้ 1 จุด", "18:00 · ฮันฮัน · 750 บาท", "SOOKKAYA: QR Code", "Thaihand: บัตรเครดิต"])
       expect(m).toContain(s)
+  })
+  it("จุดค้างเป็นของเมื่อวานทั้งหมด = ยังต้องบอกว่าวันนี้ตรงกัน", () => {
+    const m = msgPosReconcile("2026-12-08", parseReconcileReport(row("mismatch", [issue])))
+    expect(m).toContain("✅ วันนี้สองระบบตรงกันทั้ง 23 รายการ")
+    expect(m).toContain("ค้างจากวันก่อน 1 จุด")
+    expect(m).toContain("7 ธ.ค. 2569 18:00")
+  })
+  it("จุดของวันนี้ขึ้นก่อนจุดของวันก่อน", () => {
+    const today = { ...issue, date: "2026-12-08", customer: "วันนี้" }
+    const m = msgPosReconcile("2026-12-08", parseReconcileReport(row("mismatch", [issue, today])))
+    expect(m.indexOf("วันนี้ ·")).toBeLessThan(m.indexOf("ฮันฮัน"))
+    expect(m.indexOf("ค้างจากวันก่อน")).toBeLessThan(m.indexOf("ฮันฮัน"))
   })
   it("ไม่มีผลหรือตรวจล้มเหลว ห้ามบอกว่าตรงกัน", () => {
     for (const r of [null, parseReconcileReport(row("failed", [], null))]) {

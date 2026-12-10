@@ -70,19 +70,36 @@ export function msgPosReconcile(date: string, report: ReconcileReport | null): s
     return [head, "", `✅ สองระบบตรงกันทั้ง ${report.serviceCount} รายการ ขอบคุณค่ะ`].join("\n")
   }
 
-  const lines = [head, "", `⚠️ รบกวนเช็ก ${report.issues.length} จุด`]
-  report.issues.slice(0, MAX_ISSUES).forEach((i, n) => {
+  // วันนี้มาก่อนเสมอ: พนักงานต้องรู้ผลของวันนี้แม้จุดที่ต้องแก้จะเป็นของวันก่อนทั้งหมด
+  const todays = report.issues.filter((i) => i.date === date)
+  const older = report.issues.filter((i) => i.date !== date)
+  const lines = [head, ""]
+  if (todays.length === 0) {
+    lines.push(`✅ วันนี้สองระบบตรงกันทั้ง ${report.serviceCount} รายการ ไม่มีจุดต้องแก้`)
+  } else {
+    lines.push(`⚠️ วันนี้ ${report.serviceCount} รายการ · รบกวนแก้ ${todays.length} จุด`)
+  }
+
+  let shown = 0
+  const pushIssue = (i: ReconcileIssue) => {
+    shown += 1
     const when = [i.date === date ? "" : formatThaiDate(i.date), i.time].filter(Boolean).join(" ")
     const amount = i.amount === null ? "" : `${i.amount.toLocaleString("en-US")} บาท`
     lines.push(
       "",
-      `${n + 1}. ${[when, i.customer, amount].filter(Boolean).join(" · ") || i.topic}`,
+      `${shown}. ${[when, i.customer, amount].filter(Boolean).join(" · ") || i.topic}`,
       `เรื่อง: ${i.topic}`,
       `SOOKKAYA: ${i.sookkaya}`,
       `Thaihand: ${i.thaihand}`
     )
-  })
-  const more = report.issues.length - MAX_ISSUES
+  }
+  todays.slice(0, MAX_ISSUES).forEach(pushIssue)
+  const room = MAX_ISSUES - shown
+  if (older.length > 0) {
+    lines.push("", `📌 ค้างจากวันก่อน ${older.length} จุด`)
+    older.slice(0, room).forEach(pushIssue)
+  }
+  const more = report.issues.length - shown
   if (more > 0) lines.push("", `และอีก ${more} จุด`)
   lines.push("", "กรุณาดูสลิปหรือใบคิว แล้วแก้ระบบที่ลงผิดก่อนปิดร้านนะคะ")
   return lines.join("\n")
