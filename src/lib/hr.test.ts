@@ -134,7 +134,7 @@ describe("summarizeWorkdays — เงินและคุณภาพบริ
       paidCommission: { t1: 600 },
     })
     const t1 = rows.find((r) => r.personId === "t1")!
-    expect(t1.bills).toBe(3)
+    expect(t1.sessions).toBe(3)
     expect(t1.revenue).toBe(1500)
     expect(t1.commission).toBe(600)
     expect(t1.commissionPerDay).toBe(300)
@@ -153,7 +153,7 @@ describe("summarizeWorkdays — เงินและคุณภาพบริ
     expect(t1.commission).toBe(500)
     expect(t1.commissionPerDay).toBe(500)
     // ผลงานยังนับจากบิลตามเดิม
-    expect(t1.bills).toBe(1)
+    expect(t1.sessions).toBe(1)
     expect(t1.revenue).toBe(700)
   })
 

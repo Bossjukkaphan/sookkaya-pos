@@ -222,6 +222,7 @@ export function QueueCard({
   bed,
   siblings,
   groupSize = 1,
+  groupSessions = 1,
   bedConflict = false,
   due = 0,
   nowMin,
@@ -249,6 +250,8 @@ export function QueueCard({
   bedConflict?: boolean
   /** จำนวนคนทั้งกลุ่มของการ์ดนี้ (นับตัวเองด้วย) — 1 = มาคนเดียว */
   groupSize?: number
+  /** จำนวนการ์ดในกลุ่ม — มากกว่าจำนวนคนได้ (คนเดิมต่อคอร์ส) */
+  groupSessions?: number
   /** ค้างรับของบิลที่ผูกกับการ์ดนี้ (v_bill_due ผ่าน sale_id) — มีความหมายเฉพาะการ์ดที่จ่ายแล้ว
    * (status==="paid") การ์ดเล็กเกินจะโชว์ปุ่มเก็บเพิ่ม — พนักงานไปกดที่ /today หรือ /history แทน */
   due?: number
@@ -416,6 +419,7 @@ export function QueueCard({
               ไม่งั้นสามการ์ดชื่อเดียวกันเรียกผิดคนกันทั้งวัน (สเปก 11/12/2569) */}
           {seatLabel(entry.guest_seat) && ` · ${seatLabel(entry.guest_seat)}`}
           {groupSize > 1 && ` · กลุ่ม ${groupSize} คน`}
+          {groupSessions > groupSize && ` (${groupSessions} รายการ)`}
           {entry.is_request && " · 💖รีเควส"}
         </p>
         <p className="truncate leading-tight text-slate-500">

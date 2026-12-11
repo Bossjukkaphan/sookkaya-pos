@@ -5,6 +5,7 @@ import { fetchAllRows } from "@/lib/fetch-all-rows"
 import { todayInShopTz } from "@/lib/datetime"
 import { ilikeOr } from "@/lib/search"
 import { formatBaht } from "@/lib/constants"
+import { seatLabel } from "@/lib/guest-seat"
 
 function lastDayOfMonth(ym: string): string {
   const [y, m] = ym.split("-").map(Number)
@@ -211,6 +212,8 @@ export async function GET(request: NextRequest) {
       "ค่ามือ", "ช่องทางชำระ", "บรรทัดชำระ", "รีเควส", "ค่ารีเควส", "เครดิตที่ใช้",
       "โบนัสที่ใช้", "ที่มาลูกค้า", "ช่องทางจอง", "เตียง", "หมายเหตุ",
       "ผู้บันทึก", "ผู้แก้ไข",
+      // ต่อท้ายคอลัมน์สุดท้ายเท่านั้น — ชีตของเจ้าของร้านอ้างอิงตำแหน่งคอลัมน์เดิมอยู่
+      "ที่นั่ง",
     ],
     sales.map((s) => [
       s.receipt_no, s.sale_date, s.sale_time, s.customer_name, s.customer_phone,
@@ -224,6 +227,8 @@ export async function GET(request: NextRequest) {
       s.booking_channel ? (CHANNEL_TH[s.booking_channel] ?? s.booking_channel) : "",
       s.bed_id ? (bedName.get(s.bed_id) ?? "") : "",
       s.notes, s.created_by, s.edited_by,
+      // ที่นั่ง: ว่าง = เจ้าของบิล/บิลก่อน 11/12/2569 · "คนที่ N" = คนที่มาด้วยของใบเดียวกัน
+      seatLabel(s.guest_seat),
     ])
   )
 

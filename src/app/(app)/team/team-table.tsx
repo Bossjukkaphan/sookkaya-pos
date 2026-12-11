@@ -13,7 +13,7 @@ type SortKey = keyof Pick<
   | "daysPlannedOff"
   | "daysAbsent"
   | "hours"
-  | "bills"
+  | "sessions"
   | "revenue"
   | "commission"
   | "commissionPerDay"
@@ -23,7 +23,7 @@ type SortKey = keyof Pick<
 >
 
 const MONEY_COLS: { key: SortKey; label: string; render: (r: PersonSummary) => string }[] = [
-  { key: "bills", label: "บิล", render: (r) => r.bills.toLocaleString() },
+  { key: "sessions", label: "รายการ", render: (r) => r.sessions.toLocaleString() },
   { key: "revenue", label: "ยอดขาย", render: (r) => formatBaht(r.revenue) },
   { key: "commission", label: "ค่ามือรวม", render: (r) => formatBaht(r.commission) },
   { key: "commissionPerDay", label: "ค่ามือ/วัน", render: (r) => formatBaht(r.commissionPerDay) },

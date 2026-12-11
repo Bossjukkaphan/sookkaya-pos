@@ -304,7 +304,8 @@ export default async function ReportsPage({
     return { label: String(h), value: byHour.get(h) ?? 0 }
   })
 
-  // ยอดขาย/จำนวนบิลตามวัน — มีความหมายเมื่อช่วงเกิน 1 วัน
+  // ยอดขาย/จำนวนรายการตามวัน — มีความหมายเมื่อช่วงเกิน 1 วัน
+  // (view ให้ sessions = จำนวนรายการบริการ · ไม่ใช่ใบจ่ายเงิน ซึ่งคือ v_daily_summary.bills)
   // มาจาก view รายวันเช่นกัน กราฟจะได้ไม่เตี้ยลงเงียบๆ ตอนช่วงยาวจน rows โดนตัด
   const byDay = new Map<string, { revenue: number; bills: number }>()
   for (const d of summaryRows) {
@@ -767,10 +768,10 @@ export default async function ReportsPage({
           </Card>
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-base">จำนวนบิลตามวัน</CardTitle>
+              <CardTitle className="text-base">จำนวนรายการตามวัน</CardTitle>
             </CardHeader>
             <CardContent>
-              <BarChart points={dayBillPoints} unit=" บิล" color="#0284c7" />
+              <BarChart points={dayBillPoints} unit=" รายการ" color="#0284c7" />
             </CardContent>
           </Card>
         </div>

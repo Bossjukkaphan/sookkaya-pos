@@ -126,8 +126,9 @@ export default async function PosPage({
       <div className="mx-auto max-w-3xl space-y-4">
         <h1 className="text-xl font-bold">เก็บเงินทั้งกลุ่ม</h1>
         <p className="rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-800">
-          กลุ่ม {people.length} คน — แก้เมนู/ส่วนลดรายคนได้ จ่ายรวมครั้งเดียว
-          ระบบออกใบเสร็จแยกรายคนให้อัตโนมัติ
+          {/* คน ≠ การ์ด: คนเดิมต่อคอร์สได้ นับหัวจากที่นั่ง ไม่ใช่จำนวนรายการ */}
+          กลุ่ม {new Set(people.map((p) => p.guestSeat)).size} คน ({people.length} รายการ)
+          — แก้เมนู/ส่วนลดรายคนได้ จ่ายรวมครั้งเดียว ระบบออกใบเสร็จแยกรายคนให้อัตโนมัติ
         </p>
         <GroupPosForm
           therapists={therapists ?? []}

@@ -244,6 +244,8 @@ describe("seatClashMessage", () => {
     )
     expect(msg).toContain("10:15–11:45")
     expect(msg).toContain("คนที่มาด้วย")
+    // ต้องชี้ชื่อช่องจริงบนจอ ไม่งั้นพนักงานหาไม่เจอว่าต้องกดที่ไหน
+    expect(msg).toContain("ใครมานวด")
     expect(msg).toContain("แก้เวลา")
   })
 })

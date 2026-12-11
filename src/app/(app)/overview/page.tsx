@@ -328,6 +328,9 @@ export default async function OverviewPage() {
 
   const todayRow = rollupMtdData.daily.find((d) => d.day === today)
   const todayRevenue = todayRow?.revenue ?? 0
+  // RPC boss_hub_rollup ให้คีย์ชื่อ 'bills' แต่สูตรข้างในคือ count(*) ของ sales
+  // = จำนวน "รายการ" ไม่ใช่ใบจ่ายเงิน (คู่ที่จ่ายรวมใบเดียวแต่หมอสองคน = 2 รายการ)
+  // ชื่อคีย์แก้ไม่ได้แล้ว (migration ที่ลงไปแล้ว) จอจึงต้องเรียกให้ถูกเอง
   const todayBills = todayRow?.bills ?? 0
 
   // วันที่ไม่มีบิลเลยไม่มีแถวใน daily — นับเฉพาะสัปดาห์ที่มีข้อมูลจริง แล้วบอกจำนวนสัปดาห์
