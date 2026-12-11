@@ -146,7 +146,7 @@ export default async function TeamPage({
     paidCommission,
   })
     // ตัดคนที่ไม่มีความเคลื่อนไหวในช่วงนี้ออก (เช่น หมอที่ลาออกไปนานแล้ว)
-    .filter((r) => r.daysWorked > 0 || r.bills > 0)
+    .filter((r) => r.daysWorked > 0 || r.sessions > 0)
     .sort((a, b) => b.commission - a.commission)
 
   const activeOf = new Map((staff ?? []).map((s) => [s.id, s.is_active]))

@@ -18,7 +18,7 @@ import { deleteBillPayment, updateBillPaymentAmount, updateBillPaymentMethod } f
 import { PAYMENT_AMOUNT_EDIT_REASONS, type PaymentAmountEditReason } from "@/lib/payments"
 import { CollectDueDialog } from "../collect-due-dialog"
 import { CustomerPicker } from "../pos/customer-picker"
-import { OWNER_SEAT, normalizeSeat } from "@/lib/guest-seat"
+import { OWNER_SEAT, normalizeSeat, seatOptions } from "@/lib/guest-seat"
 import { computeSaleAmounts } from "@/lib/sale-math"
 import { HAPPY_HOUR_KEY, happyHourDiscountBaht, promoDiscountBaht, promoKey } from "@/lib/promo"
 import { isCreditExpiredOn, isCreditFrozen } from "@/lib/member-credit"
@@ -550,11 +550,13 @@ function EditSaleForm({
           disabled={!saleEditable}
         >
           <option value={OWNER_SEAT}>เจ้าของบิล (คนที่ชื่ออยู่ด้านบน)</option>
-          {[2, 3, 4, 5, 6].map((n) => (
-            <option key={n} value={n}>
-              คนที่ {n} ที่มาด้วยกัน (ไม่ต้องมีชื่อ)
-            </option>
-          ))}
+          {seatOptions(sale.guest_seat)
+            .filter((n) => n > OWNER_SEAT)
+            .map((n) => (
+              <option key={n} value={n}>
+                คนที่ {n} ที่มาด้วยกัน (ไม่ต้องมีชื่อ)
+              </option>
+            ))}
         </select>
       </div>
 

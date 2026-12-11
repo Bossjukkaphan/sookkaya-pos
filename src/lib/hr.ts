@@ -29,7 +29,9 @@ export type PersonSummary = {
   hours: number
   hoursPerDay: number
   hasEstimatedTime: boolean
-  bills: number
+  /** จำนวน "รายการ" ที่หมอคนนี้ทำ (หนึ่งแถว sales = หนึ่งรายการ)
+   *  ไม่ใช่จำนวนบิล — คู่ที่จ่ายรวมใบเดียวแต่หมอสองคน = 2 รายการ 1 ใบจ่ายเงิน */
+  sessions: number
   revenue: number
   commission: number
   commissionPerDay: number
@@ -150,7 +152,7 @@ export function summarizeWorkdays({
       hours: round1(hours),
       hoursPerDay: daysWorked > 0 ? round1(hours / daysWorked) : 0,
       hasEstimatedTime: mine.some((a) => a.estimated),
-      bills: mySales.length,
+      sessions: mySales.length,
       revenue: mySales.reduce((sum, s) => sum + s.netAmount, 0),
       commission,
       commissionPerDay: daysWorked > 0 ? Math.round(commission / daysWorked) : 0,

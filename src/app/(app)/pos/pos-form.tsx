@@ -53,7 +53,7 @@ import { Time24Field } from "@/components/time24-field"
 import { Card, CardContent } from "@/components/ui/card"
 import { ServiceCombobox } from "@/components/service-combobox"
 import { busyBedIds, timeToMin } from "@/lib/queue"
-import { OWNER_SEAT, seatLabel } from "@/lib/guest-seat"
+import { OWNER_SEAT, seatLabel, seatOptions } from "@/lib/guest-seat"
 
 type Therapist = { id: string; name: string }
 type Service = {
@@ -656,11 +656,13 @@ export function PosForm({
           onChange={(e) => setGuestSeat(Number(e.target.value))}
         >
           <option value={OWNER_SEAT}>เจ้าของบิล (คนที่ชื่ออยู่ด้านบน)</option>
-          {[2, 3, 4, 5, 6].map((n) => (
-            <option key={n} value={n}>
-              {seatLabel(n)} ที่มาด้วยกัน (ไม่ต้องมีชื่อ)
-            </option>
-          ))}
+          {seatOptions(guestSeat)
+            .filter((n) => n > OWNER_SEAT)
+            .map((n) => (
+              <option key={n} value={n}>
+                {seatLabel(n)} ที่มาด้วยกัน (ไม่ต้องมีชื่อ)
+              </option>
+            ))}
         </select>
         <p className="text-xs text-slate-500">
           มาด้วยกันหลายคนแต่จ่ายรวมในนามคนเดียว → คนที่สองขึ้นไปเลือก &quot;คนที่ 2/3/4&quot;

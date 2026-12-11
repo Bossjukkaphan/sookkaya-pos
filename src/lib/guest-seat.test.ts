@@ -7,6 +7,8 @@ import {
   headKey,
   normalizeSeat,
   seatLabel,
+  groupHeadCount,
+  seatOptions,
   seatsForGroup,
   type HeadRow,
 } from "./guest-seat"
@@ -133,5 +135,79 @@ describe("seatsForGroup", () => {
   it("กลุ่มใหญ่เกินเพดานถูกตัดที่เพดาน ไม่พังทั้งกลุ่ม", () => {
     const seats = seatsForGroup(Array.from({ length: MAX_SEAT + 3 }, () => ({})))
     expect(seats[seats.length - 1]).toBe(MAX_SEAT)
+  })
+})
+
+describe("groupHeadCount — ป้าย 'กลุ่ม N คน'", () => {
+  const card = (o: Partial<HeadRow> & { id: string }): HeadRow => ({
+    customer_id: "cust-1",
+    group_id: "grp-1",
+    guest_seat: null,
+    ...o,
+  })
+
+  it("กลุ่ม 2 คน คนละ 2 คอร์ส = 4 การ์ด แต่ต้องตอบ 2 คน", () => {
+    expect(
+      groupHeadCount([
+        card({ id: "1", guest_seat: 1 }),
+        card({ id: "2", guest_seat: 1 }),
+        card({ id: "3", guest_seat: 2 }),
+        card({ id: "4", guest_seat: 2 }),
+      ])
+    ).toBe(2)
+  })
+
+  it("จองไลน์ 3 คนพร้อมกัน = 3 คน", () => {
+    expect(
+      groupHeadCount([
+        card({ id: "1", guest_seat: 1 }),
+        card({ id: "2", guest_seat: 2 }),
+        card({ id: "3", guest_seat: 3 }),
+      ])
+    ).toBe(3)
+  })
+
+  it("การ์ดเก่าไม่มีที่นั่งเลย → ตอบจำนวนการ์ดเหมือนเดิม (ห้ามยุบเหลือ 1)", () => {
+    expect(groupHeadCount([card({ id: "1" }), card({ id: "2" })])).toBe(2)
+  })
+
+  it("กลุ่มว่าง = 0", () => {
+    expect(groupHeadCount([])).toBe(0)
+  })
+})
+
+describe("seatOptions — ช่องเลือกต้องครอบที่นั่งปัจจุบันเสมอ", () => {
+  it("ปกติให้ 1..6", () => {
+    expect(seatOptions(1)).toEqual([1, 2, 3, 4, 5, 6])
+  })
+
+  it("ที่นั่ง 9 (กลุ่มใหญ่) → ต้องมีตัวเลือกถึง 9 ไม่ใช่หยุดที่ 6", () => {
+    expect(seatOptions(9)).toHaveLength(9)
+    expect(seatOptions(9)).toContain(9)
+  })
+
+  it("ค่าว่าง/ขยะ → 1..6 (ไม่พัง)", () => {
+    expect(seatOptions(null)).toEqual([1, 2, 3, 4, 5, 6])
+    expect(seatOptions("abc")).toEqual([1, 2, 3, 4, 5, 6])
+  })
+})
+
+describe("headKey — ลูกค้าที่ไม่ผูกระเบียน", () => {
+  it("คนเดียวไม่ผูกระเบียน ทำสองคอร์สในบิลชุดใบเดียว = หัวเดียว", () => {
+    expect(
+      countHeads([
+        sale({ id: "1", customer_id: null, bill_id: "bill-x" }),
+        sale({ id: "2", customer_id: null, bill_id: "bill-x" }),
+      ])
+    ).toBe(1)
+  })
+
+  it("สองคนไม่ผูกระเบียน คนละบิล = สองหัว", () => {
+    expect(
+      countHeads([
+        sale({ id: "1", customer_id: null }),
+        sale({ id: "2", customer_id: null }),
+      ])
+    ).toBe(2)
   })
 })

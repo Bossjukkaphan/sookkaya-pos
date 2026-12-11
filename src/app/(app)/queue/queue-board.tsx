@@ -37,6 +37,7 @@ export type ServiceOption = {
 // Bed/shortBedName ย้ายไป @/lib/beds — ไฟล์นี้เป็น "use client" ห้ามมี util
 // ที่ฝั่ง server ต้องเรียก (หน้าประวัติบิลเคยพังเพราะ import จากที่นี่)
 import type { Bed } from "@/lib/beds"
+import { groupHeadCount } from "@/lib/guest-seat"
 import { todayInShopTz } from "@/lib/datetime"
 export type { Bed }
 
@@ -591,7 +592,14 @@ export function QueueBoard({
                       // ผ่านสูตรกลาง (hasBedClash → bedSegments) เทียบทีละช่วง ไม่ใช่เทียบ
                       // bed_id ตรงๆ เต็มโปรแกรม — ดูคอมเมนต์ที่นิยามฟังก์ชันใน src/lib/queue.ts
                       bedConflict={hasBedClash(e, entries)}
+                      // ป้ายกลุ่มต้องเป็น "จำนวนคน" ไม่ใช่จำนวนการ์ด — กลุ่ม 2 คนที่คนละ
+                      // 2 คอร์ส = 4 การ์ด แต่มากัน 2 คน (ดู groupHeadCount)
                       groupSize={
+                        e.group_id
+                          ? groupHeadCount(entries.filter((s) => s.group_id === e.group_id))
+                          : 1
+                      }
+                      groupSessions={
                         e.group_id
                           ? entries.filter((s) => s.group_id === e.group_id).length
                           : 1

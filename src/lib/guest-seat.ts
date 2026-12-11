@@ -50,7 +50,10 @@ export type HeadRow = {
  */
 export function headKey(row: HeadRow): string {
   const seat = normalizeSeat(row.guest_seat)
-  if (seat === OWNER_SEAT) return `c:${row.customer_id ?? `row:${row.id}`}`
+  // ลูกค้าที่ไม่ผูกระเบียน (walk-in ไม่ขอชื่อ/ข้อมูล import เก่า): เกาะใบจ่ายเงินก่อน
+  // ไม่งั้นคนเดียวที่ทำสองคอร์สในบิลชุดใบเดียวกันจะกลายเป็นสองหัว
+  if (seat === OWNER_SEAT)
+    return `c:${row.customer_id ?? `row:${row.bill_id ?? row.id}`}`
   return `g:${row.group_id ?? row.bill_id ?? row.id}:${seat}`
 }
 
@@ -70,4 +73,31 @@ export function seatsForGroup(people: { sequential?: boolean | null }[]): number
     if (i === 0 || !person.sequential) seat += 1
     return Math.min(seat, MAX_SEAT)
   })
+}
+
+/**
+ * จำนวน "คน" ของกลุ่มหนึ่งกลุ่ม (ใช้บนป้ายการ์ดคิวและหัวจอเก็บเงินทั้งกลุ่ม)
+ *
+ * นับการ์ดตรงๆ ไม่ได้: กลุ่ม 2 คนที่คนละ 2 คอร์ส = 4 การ์ด แต่มากัน 2 คน
+ * (ป้ายเดิมเขียน "กลุ่ม 4 คน" ซึ่งผิด — เจอตอนตรวจรอบ 11/12/2569)
+ *
+ * การ์ดที่ยังไม่มีที่นั่งเลยทั้งกลุ่ม (คิวก่อน 11/12/2569 · จองไลน์ที่ค้างอยู่ก่อนแก้)
+ * ตอบด้วยจำนวนการ์ดเหมือนเดิม — เดาไม่ได้ว่าใบไหนคนเดียวกัน และการเดาต่ำกว่าจริง
+ * (ตอบ 1 คนเพราะชื่อลูกค้าเดียวกัน) อ่านผิดกว่าเดิม
+ */
+export function groupHeadCount(rows: HeadRow[]): number {
+  if (rows.length === 0) return 0
+  const anySeatKnown = rows.some((row) => row.guest_seat != null)
+  return anySeatKnown ? countHeads(rows) : rows.length
+}
+
+/**
+ * ตัวเลือกที่นั่งในช่อง "ใครมานวด" — 1..6 พอสำหรับกลุ่มเกือบทั้งหมด
+ * แต่ต้องครอบที่นั่งปัจจุบันเสมอ ไม่งั้นการ์ดที่ที่นั่ง 7+ (กลุ่มใหญ่/คีย์การ์ดเดี่ยวหลายใบ)
+ * จะเปิดช่องมาแล้วไม่มีตัวเลือกไหนถูกเลือก แล้วบันทึกกลายเป็นเจ้าของบิลเงียบๆ
+ */
+export function seatOptions(current: unknown): number[] {
+  const seat = normalizeSeat(current)
+  const top = Math.max(6, seat)
+  return Array.from({ length: top }, (_, i) => i + 1)
 }

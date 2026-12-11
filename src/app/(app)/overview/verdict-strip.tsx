@@ -43,9 +43,9 @@ export function VerdictStrip({
         </div>
         <div>
           <p className="text-[10px]" style={{ color: "#FFF0D1" }}>
-            บิลวันนี้
+            รายการวันนี้
           </p>
-          <p className="text-base font-bold">{todayBills} บิล</p>
+          <p className="text-base font-bold">{todayBills} รายการ</p>
         </div>
         <div>
           <p className="text-[10px]" style={{ color: "#FFF0D1" }}>

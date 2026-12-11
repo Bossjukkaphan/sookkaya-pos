@@ -175,7 +175,11 @@ export default async function TherapistMonthPage({
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatCard label="วันเข้างาน" value={`${daysWorked} วัน`} tone="good" />
-            <StatCard label="บิลทั้งเดือน" value={`${totalSessions.toLocaleString()} บิล`} />
+            <StatCard
+              label="รายการทั้งเดือน"
+              value={`${totalSessions.toLocaleString()} รายการ`}
+              hint="หนึ่งรายการ = หนึ่งบริการที่นวด (ไม่ใช่จำนวนใบจ่ายเงิน)"
+            />
             <StatCard
               label="ใช้ประกัน 500"
               value={`${guaranteeDays} วัน`}
