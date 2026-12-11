@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest"
 
-import { clashLabel, firstBedClash, firstClash, type ClashRow } from "./bed-clash"
+import {
+  clashLabel,
+  firstBedClash,
+  firstClash,
+  firstSeatClash,
+  seatClashMessage,
+  type ClashRow,
+  type SeatClashRow,
+} from "./bed-clash"
 
 const row = (o: Partial<ClashRow> & { id: string }): ClashRow => ({
   customer_name: null,
@@ -120,5 +128,121 @@ describe("firstBedClash — เข้าใจการ์ดที่ย้า�
 
   it("ใบที่อยู่ใน excludeIds ไม่นับ — ใช้ตอนแก้การ์ดของตัวเอง", () => {
     expect(firstBedClash([emm], "thai2", 930, 60, ["emm"])).toBeNull()
+  })
+})
+
+const card = (o: Partial<SeatClashRow> & { id: string }): SeatClashRow => ({
+  therapist_id: "t1",
+  start_time: "10:00:00",
+  duration_min: 60,
+  started_at: null,
+  guest_seat: null,
+  customer_name: null,
+  service_name: "นวดไทย 60 นาที",
+  ...o,
+})
+
+describe("firstSeatClash", () => {
+  it("ที่นั่งเดียวกัน เวลาทับ หมอคนละคน = ลงผิด", () => {
+    const rows = [card({ id: "a", therapist_id: "t1", start_time: "10:00:00" })]
+    expect(
+      firstSeatClash(rows, {
+        therapistId: "t2",
+        startMin: 10 * 60 + 15,
+        durationMin: 90,
+        seat: 1,
+      })?.id
+    ).toBe("a")
+  })
+
+  it("คนละที่นั่ง (คนที่มาด้วย) = ผ่าน", () => {
+    const rows = [card({ id: "a", therapist_id: "t1", guest_seat: 1 })]
+    expect(
+      firstSeatClash(rows, {
+        therapistId: "t2",
+        startMin: 10 * 60,
+        durationMin: 60,
+        seat: 2,
+      })
+    ).toBeNull()
+  })
+
+  it("หมอคนเดียวกัน = ไม่ใช่เรื่องที่นั่ง (ปล่อยให้ด่านเตียงจัดการ)", () => {
+    const rows = [card({ id: "a", therapist_id: "t1" })]
+    expect(
+      firstSeatClash(rows, {
+        therapistId: "t1",
+        startMin: 10 * 60,
+        durationMin: 60,
+        seat: 1,
+      })
+    ).toBeNull()
+  })
+
+  it("เวลาไม่ทับกัน (ต่อคอร์ส) = ผ่าน", () => {
+    const rows = [card({ id: "a", start_time: "10:00:00", duration_min: 60 })]
+    expect(
+      firstSeatClash(rows, {
+        therapistId: "t2",
+        startMin: 11 * 60,
+        durationMin: 60,
+        seat: 1,
+      })
+    ).toBeNull()
+  })
+
+  it("ใบตัวเอง (ตอนแก้บิล) ไม่นับว่าชนตัวเอง", () => {
+    const rows = [card({ id: "a", therapist_id: "t1" })]
+    expect(
+      firstSeatClash(
+        rows,
+        { therapistId: "t2", startMin: 10 * 60, durationMin: 60, seat: 1 },
+        ["a"]
+      )
+    ).toBeNull()
+  })
+
+  it("ยังไม่เลือกหมอ = ตัดสินไม่ได้ ไม่บล็อกเงิน", () => {
+    const rows = [card({ id: "a", therapist_id: "t1" })]
+    expect(
+      firstSeatClash(rows, {
+        therapistId: null,
+        startMin: 10 * 60,
+        durationMin: 60,
+        seat: 1,
+      })
+    ).toBeNull()
+  })
+
+  it("ใบที่เริ่มนวดจริงช้า ยึดเวลาเริ่มจริง", () => {
+    const rows = [
+      card({
+        id: "a",
+        therapist_id: "t1",
+        start_time: "10:00:00",
+        duration_min: 60,
+        started_at: "2026-12-11T04:00:00.000Z", // 11:00 เวลาไทย
+      }),
+    ]
+    // 10:00–11:00 ตามจองไม่ทับ แต่เริ่มจริง 11:00–12:00 ทับ
+    expect(
+      firstSeatClash(rows, {
+        therapistId: "t2",
+        startMin: 11 * 60 + 30,
+        durationMin: 60,
+        seat: 1,
+      })?.id
+    ).toBe("a")
+  })
+})
+
+describe("seatClashMessage", () => {
+  it("บอกช่วงเวลาที่ชนและทางออกทั้งสองทาง", () => {
+    const msg = seatClashMessage(
+      card({ id: "a", start_time: "10:15:00", duration_min: 90 })
+    )
+    expect(msg).toContain("10:15–11:45")
+    expect(msg).toContain("คนที่มาด้วย")
+    expect(msg).toContain("แก้เวลา")
   })
 })

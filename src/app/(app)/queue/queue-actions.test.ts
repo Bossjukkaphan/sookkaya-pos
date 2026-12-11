@@ -226,6 +226,36 @@ describe("bed_id_2 ตัดทิ้งถ้าเมนูไม่ได้�
     const rows = written.insert[0] as { bed_id_2: string | null }[]
     expect(rows.every((row) => row.bed_id_2 === null)).toBe(true)
   })
+  it("createQueueGroup — ที่นั่งไล่ตามคน · รายการต่อเวลาเป็นคนเดิม (สเปก 11/12/2569)", async () => {
+    // บ้านเดียวจองในนามคนโทรจอง: สามคนมาพร้อมกัน + คนที่สามต่ออีกคอร์ส
+    // ต้องได้ที่นั่ง 1,2,3,3 → หัวคน 3 คน ไม่ใช่ลูกค้าคนเดียวหรือสี่คน
+    const written: { insert: unknown[] } = { insert: [] }
+    const tables = {
+      queue_entries: seqTable([{ data: [] }, { data: null }], written),
+      services: seqTable([
+        {
+          data: [
+            { id: "svc1", name: "นวดไทย 60 นาที", duration_min: 60, splits_room: false },
+            { id: "svc2", name: "นวดฝ่าเท้า 60 นาที", duration_min: 60, splits_room: false },
+          ],
+        },
+      ]),
+      attendance: seqTable([{ data: [] }]),
+      shift_plans: seqTable([{ data: [] }]),
+    }
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase(tables) as never)
+
+    const r = await createQueueGroup(queueForm("2026-12-11"), [
+      { serviceId: "svc1" },
+      { serviceId: "svc1" },
+      { serviceId: "svc2" },
+      { serviceId: "svc1", sequential: true },
+    ] as never)
+
+    expect(r.ok).toBe(true)
+    const rows = written.insert[0] as { guest_seat: number }[]
+    expect(rows.map((row) => row.guest_seat)).toEqual([1, 2, 3, 3])
+  })
 })
 
 describe("เช็คเตียงชนพลาด (query error) — ต้องปฏิเสธ ไม่ใช่ปล่อยผ่านเงียบๆ ว่าเตียงว่าง", () => {

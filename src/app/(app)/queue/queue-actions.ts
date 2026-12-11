@@ -7,6 +7,7 @@ import { getMyProfile } from "@/lib/auth"
 import { isBookingChannel, isCustomerSource } from "@/lib/customer-source"
 import { formatThaiDate, nowTimeInShopTz, todayInShopTz } from "@/lib/datetime"
 import { therapistUnavailableReason, unavailableTherapistIds } from "@/lib/attendance"
+import { seatsForGroup } from "@/lib/guest-seat"
 import {
   BOARD_END_MIN,
   BOARD_START_MIN,
@@ -477,10 +478,14 @@ export async function createQueueGroup(
   )
 
   const groupId = crypto.randomUUID()
+  // ที่นั่ง (สเปก 11/12/2569): อ่านจากช่อง "ต่อเวลา" ที่ฟอร์มมีอยู่แล้ว — ไม่ต่อเวลา = คนใหม่
+  // (ที่นั่งถัดไป) · ต่อเวลา = ลูกค้าคนเดิมทำคอร์สต่อ (ที่นั่งเดิม) พนักงานไม่ต้องกรอกอะไรเพิ่ม
+  // นี่คือจุดที่ "บ้านเดียวจองสี่คนในนามคนโทรจอง" กลายเป็นหัวคนสี่คนในรายงาน
+  const seats = seatsForGroup(people)
   // รายการ "ต่อเวลา" (ลูกค้าคนเดิมทำหลายคอร์สต่อกัน) เริ่มต่อจากรายการก่อนหน้าจบ
   // รายการปกติ (คนละคนมาพร้อมกัน) เริ่มเวลาเดียวกันทั้งกลุ่มแบบเดิม
   let chainEnd = timeToMin(startTime)
-  const rows = people.map((p) => {
+  const rows = people.map((p, personIndex) => {
     const service = serviceById.get(p.serviceId)!
     const duration = service.duration_min ?? 60
     const startMin = p.sequential ? chainEnd : timeToMin(startTime)
@@ -494,6 +499,7 @@ export async function createQueueGroup(
       customer_id: linkedCustomerId,
       customer_name: customerName,
       customer_phone: customerPhone,
+      guest_seat: seats[personIndex],
       is_request: p.isRequest ?? false,
       private_room: p.privateRoom ?? false,
       client_key: groupClientKey,

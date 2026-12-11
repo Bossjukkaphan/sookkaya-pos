@@ -8,6 +8,7 @@ import { createSale } from "../sale-actions"
 import { CustomerPicker } from "./customer-picker"
 import { createClient } from "@/lib/supabase/client"
 import { allocateCredit } from "@/lib/bill"
+import { OWNER_SEAT } from "@/lib/guest-seat"
 import { getCreditBuckets } from "../credit-actions"
 import { round2, usableCreditOn, type TopupBucket } from "@/lib/topup-credit"
 import { todayInShopTz } from "@/lib/datetime"
@@ -67,6 +68,8 @@ export type GroupPerson = {
   isRequest: boolean
   /** ห้องสปาส่วนตัวจากคิว — +100 ลูกค้าจ่าย */
   privateRoom: boolean
+  /** ที่นั่งจากการ์ดคิว (1 = เจ้าของบิล · 2+ = คนที่มาด้วย) · 0 = ไม่ผ่านคิว ให้คิดจากลำดับคน */
+  guestSeat: number
 }
 
 /**
@@ -95,6 +98,8 @@ function blankPerson(groupId: string): GroupPerson {
     notes: "",
     isRequest: false,
     privateRoom: false,
+    // เพิ่มคนเองในหน้า POS ไม่ผ่านคิว → ที่นั่งคิดจากลำดับคนตอนบันทึก
+    guestSeat: 0,
   }
 }
 
@@ -316,6 +321,12 @@ export function GroupPosForm({
       fd.set("sale_time", p.serviceTime)
       fd.set("queue_entry_id", p.queueEntryId)
       fd.set("group_id", p.groupId)
+      // ที่นั่ง (สเปก 11/12/2569) — บิลชุดคือลูกค้าคนเดียวทำหลายคอร์ส ทุกแถวจึงเป็นเจ้าของบิล
+      // กลุ่มหลายคนใช้ที่นั่งจากการ์ดคิวถ้ามี (คิวกลุ่มคิดที่นั่งไว้แล้ว) ไม่มีก็ไล่ตามลำดับคน
+      fd.set(
+        "guest_seat",
+        String(isBillChud ? OWNER_SEAT : p.guestSeat > 0 ? p.guestSeat : i + 1)
+      )
       if (billId) fd.set("bill_id", billId)
       if (p.isRequest) {
         fd.set("is_request", "on")
@@ -375,7 +386,11 @@ export function GroupPosForm({
                 <CardContent className="space-y-2.5 py-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold">
-                      คนที่ {i + 1}
+                      {/* บิลชุด = ลูกค้าคนเดียวทำหลายคอร์ส → เรียก "รายการ" ไม่ใช่ "คน"
+                          กลุ่มหลายคน → เลขที่นั่งจริงจากการ์ดคิว (ที่นั่งเดิมซ้ำได้ถ้าคนเดิมต่อคอร์ส) */}
+                      {isBillChud
+                        ? `รายการที่ ${i + 1}`
+                        : `คนที่ ${p.guestSeat > 0 ? p.guestSeat : i + 1}`}
                       {!standalone && (
                         <span className="ml-1 font-normal text-slate-500">
                           {p.customerName || "ไม่ระบุชื่อ"}

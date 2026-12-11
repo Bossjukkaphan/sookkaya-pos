@@ -265,7 +265,15 @@ with expected(check_name, expected_value) as (values
   -- เทียบระดับเดือน ไม่จำลองการจับคู่รายงวดใน SQL (กติกาเดียวกันเขียนสองภาษาจะเพี้ยนจากกัน
   -- — ตัวจริงอยู่ที่ commissionPeriodOfExpense ใน src/lib/payout-periods.ts)
   -- ขึ้นมากกว่า 0 = มีคนแก้รายจ่ายหมวดค่ามือ/เงินเดือนหลังเจ้าของร้านปิดงวดแล้ว ต้องสืบทันที
-  ('endorsed_payout_drift', 0)
+  ('endorsed_payout_drift', 0),
+
+  -- ที่นั่งในบิล (สเปก 11/12/2569): คนเดียวนวดสองเตียงพร้อมกันไม่ได้ ถ้าลูกค้าคนเดียวกันมีสองแถว
+  -- ที่นั่งเดียวกัน เวลาทับกัน แต่หมอคนละคน = คู่/กลุ่มที่ถูกลงชื่อคนเดียว (หัวคนขาด)
+  -- ด่านหน้าจอบล็อกไว้แล้วตอนเก็บเงิน ข้อนี้เฝ้าทางที่เล็ดลอด (import/แก้มือ/ด่านเช็คไม่สำเร็จ)
+  -- นับตั้งแต่ 12/12/2569 (วันแรกที่ด่านอยู่บน production เต็มวัน) — วันที่ 11/12 เองยังมี 3 คู่
+  -- ที่คีย์ก่อนด่านขึ้น (ใบเฟิร์น 10:30 · ดิว 11:00 · ดิว 12:30 — คู่จริงทั้งสามคู่) และเจ้าของร้าน
+  -- สั่งไม่ย้อนแก้ข้อมูลเก่า ถ้านับรวมวันนั้น ข้อนี้จะ FAIL ค้างตลอดโดยไม่มีอะไรให้แก้
+  ('seat_same_time_two_therapists', 0)
 ),
 -- ใช้ร่วมกับข้อตรวจ bed_double_booked ด้านล่าง: กางการ์ดคิวแต่ละใบเป็น 1-2 ช่วง (ห้อง ·
 -- เวลาเริ่ม · นาที) ด้วยกติกาเดียวกับ bedSegments() ในแอป (src/lib/queue.ts) — เวลาเริ่ม =
@@ -887,6 +895,25 @@ actual(check_name, actual_value) as (
                from public.settings s where s.key = 'credit_card_fee_pct'),
             2
           ) / 100, 2)
+
+  union all
+  -- ลูกค้าคนเดียวกัน ที่นั่งเดียวกัน เวลาทับ แต่หมอคนละคน (ดูคอมเมนต์ที่ expected)
+  select 'seat_same_time_two_therapists', count(*)
+  from public.sales a
+  join public.sales b
+    on b.customer_id = a.customer_id
+   and b.sale_date = a.sale_date
+   and coalesce(b.guest_seat, 1) = coalesce(a.guest_seat, 1)
+   and b.id > a.id
+   and b.therapist_id is distinct from a.therapist_id
+  join public.services sa on sa.id = a.service_id
+  join public.services sb on sb.id = b.service_id
+  where a.customer_id is not null
+    and a.sale_date >= date '2026-12-12'
+    and a.sale_time is not null
+    and b.sale_time is not null
+    and a.sale_time < b.sale_time + make_interval(mins => coalesce(sb.duration_min, 60))
+    and b.sale_time < a.sale_time + make_interval(mins => coalesce(sa.duration_min, 60))
 
   union all
   -- รายจ่ายที่คีย์มือแล้วหน้าตาเหมือนค่าธรรมเนียมบัตร = ถูกหักสองรอบ

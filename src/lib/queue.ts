@@ -1,3 +1,5 @@
+import { normalizeSeat } from "./guest-seat"
+
 /** บอร์ดคิว 10:00–24:00 · หน่วยภายในคือ "นาทีตั้งแต่เที่ยงคืน"
  * ปลายบอร์ดเลยเวลาปิดร้านไว้ — ลูกค้ามาดึกนวดยาวเกินเวลาต้องยังเห็นการ์ดเต็มใบ */
 export const BOARD_START_MIN = 10 * 60
@@ -309,6 +311,8 @@ export function queueMirrorFromSale(
   const bed = formData.get("bed_id")
   // ห้องที่สองก็เป็นช่องที่ฟอร์มแก้บิลไม่มีเหมือนกัน — ปฏิบัติแบบเดียวกับเตียงเป๊ะ
   const bed2 = formData.get("bed_id_2")
+  // ที่นั่ง: ฟอร์มแก้บิลไม่มีช่องนี้ → ไม่แตะที่นั่งของการ์ด (เหมือนเตียง)
+  const seat = formData.get("guest_seat")
 
   return {
     service_id: serviceId,
@@ -319,6 +323,7 @@ export function queueMirrorFromSale(
     customer_phone: String(formData.get("customer_phone") ?? "").trim() || null,
     is_request: formData.get("is_request") === "on",
     private_room: formData.get("private_room") === "on",
+    ...(seat === null ? {} : { guest_seat: normalizeSeat(seat) }),
     ...(bed === null ? {} : { bed_id: String(bed) || null }),
     ...(bed2 === null ? {} : { bed_id_2: String(bed2) || null }),
     updated_at: new Date().toISOString(),

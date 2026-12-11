@@ -94,10 +94,12 @@ export default async function PosPage({
       : { data: [] }
     const customerById = new Map((groupCustomers ?? []).map((c) => [c.id, c]))
 
-    const people: GroupPerson[] = groupEntries.map((e) => {
+    const people: GroupPerson[] = groupEntries.map((e, i) => {
       const customer = e.customer_id ? customerById.get(e.customer_id) : null
       return {
         queueEntryId: e.id,
+        // ที่นั่งจากการ์ด — การ์ดเก่าก่อน 11/12/2569 ไม่มีที่นั่ง ให้ไล่ตามลำดับการ์ดในกลุ่ม
+        guestSeat: e.guest_seat ?? i + 1,
         groupId: group as string,
         therapistId: e.therapist_id ?? "",
         serviceId: e.service_id ?? "",
@@ -183,6 +185,9 @@ export default async function PosPage({
           customerPhone: queueCustomer?.phone ?? queueEntry.customer_phone ?? "",
           isRequest: queueEntry.is_request,
           privateRoom: queueEntry.private_room,
+          // ที่นั่งของการ์ด — บิลต้องเก็บที่นั่งเดียวกับคิว ไม่งั้นกลุ่มที่จองมาด้วยกัน
+          // จะกลายเป็นหัวคนเดียวตอนเก็บเงิน (การ์ดเก่าไม่มีค่า = เจ้าของบิล)
+          guestSeat: queueEntry.guest_seat ?? 1,
           source: queueEntry.source,
           bedId: queueEntry.bed_id ?? "",
           bookingChannel: queueEntry.booking_channel ?? "",

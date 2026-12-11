@@ -500,6 +500,7 @@ describe("createSale — เตือนเตียงชนตอนจ่า�
   it("การ์ดย้ายห้องกลางคัน — ไม่เตือนเท็จเมื่อคิวถัดไปจองห้องแรกหลังลูกค้าย้ายออกไปแล้ว", async () => {
     const tables = tablesFor([
       { data: { queue_date: "2026-08-09", bed_id_2: "thai2" } }, // linkedQueue select
+      { data: [] }, // ด่านที่นั่ง: ลูกค้าคนนี้ไม่มีคิวซ้อนเวลากับหมอคนอื่น
       {
         // segment 1: เก้าอี้ 3 ช่วง 13:55–14:55 — กอล์ฟฟี่เริ่ม 15:00 ไม่ทับ
         data: [
@@ -529,6 +530,7 @@ describe("createSale — เตือนเตียงชนตอนจ่า�
   it("ครึ่งหลังชนจริง (เตียงไทยมีคิวอื่นทับ) — ต้องเตือน", async () => {
     const tables = tablesFor([
       { data: { queue_date: "2026-08-09", bed_id_2: "thai2" } },
+      { data: [] }, // ด่านที่นั่ง: ลูกค้าคนนี้ไม่มีคิวซ้อนเวลากับหมอคนอื่น
       { data: [] }, // segment 1 ไม่ชน
       {
         // segment 2: อีกคนจองเตียงไทยทับช่วง 14:55–15:55
@@ -561,6 +563,7 @@ describe("createSale — เตือนเตียงชนตอนจ่า�
   it("เช็คเตียงชนพลาด (query error) — ไม่บล็อกเงิน แต่เตือนว่าตรวจไม่สำเร็จ ไม่ใช่เงียบว่าไม่ชน", async () => {
     const tables = tablesFor([
       { data: { queue_date: "2026-08-09", bed_id_2: "thai2" } },
+      { data: [] }, // ด่านที่นั่ง: ลูกค้าคนนี้ไม่มีคิวซ้อนเวลากับหมอคนอื่น
       { data: null, error: { message: "timeout" } }, // segment 1 query พัง
       { data: null }, // มิเรอร์การ์ดคิวท้ายฟังก์ชันยังทำงานต่อได้ตามปกติ
     ])
@@ -574,5 +577,191 @@ describe("createSale — เตือนเตียงชนตอนจ่า�
       expect(r.warning).toContain("ตรวจสอบเตียงชนไม่สำเร็จ")
       expect(r.warning).toContain("timeout")
     }
+  })
+})
+
+describe('createSale — ด่านที่นั่ง "คนเดียวนวดสองเตียงพร้อมกันไม่ได้"', () => {
+  // เคสจริง 10/12/2569: 7 คู่ที่มาด้วยกันถูกลงชื่อลูกค้าคนเดียวซ้ำสองแถว (เวลาเดียวกัน หมอคนละคน)
+  // จำนวนลูกค้าของร้านวันนั้นต่ำกว่าหัวคนจริง 7 คน — ด่านนี้ต้องบล็อกก่อนข้อมูลผิดลงฐาน
+  function tablesFor(seatRows: Result[], capture?: { insert: unknown[] }) {
+    return {
+      services: seqTable([
+        { data: { name: "นวดแก้ออฟฟิศซินโดรม 120 นาที", price: 1290, commission: 400, duration_min: 120 } },
+      ]),
+      // ไม่ผูกคิว → queue_entries ถูกเรียกครั้งแรกที่ด่านที่นั่ง แล้วค่อยสร้างการ์ดท้ายฟังก์ชัน
+      queue_entries: seqTable([...seatRows, { data: null }], capture),
+      profiles: seqTable([{ data: { full_name: "Boss" } }]),
+      sales: seqTable([{ data: { id: SALE, receipt_no: "R0300" } }], capture),
+      point_transactions: seqTable([{ data: null }, { data: null }]),
+    }
+  }
+
+  const otherTherapistCard = {
+    id: "card-เพื่อน",
+    customer_name: "นุ่น",
+    service_name: "นวดคอ บ่า ไหล่ 60 นาที",
+    duration_min: 60,
+    start_time: "20:00",
+    started_at: null,
+    therapist_id: "th-อื่น",
+    guest_seat: 1,
+  }
+
+  function saleForm(extra: Record<string, string> = {}): FormData {
+    return baseFormData({
+      therapist_id: "th1",
+      service_id: "svc1",
+      payment_method: "เงินสด",
+      customer_id: CUST,
+      discount: "0",
+      sale_time: "20:00",
+      ...extra,
+    })
+  }
+
+  it("ลูกค้าคนเดียวกัน เวลาทับ หมอคนละคน → บล็อก ไม่บันทึกบิล", async () => {
+    const capture = { insert: [] as unknown[] }
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase(tablesFor([{ data: [otherTherapistCard] }], capture)) as never
+    )
+
+    const r = await createSale(saleForm())
+
+    expect(r.ok).toBe(false)
+    if (!r.ok) {
+      expect(r.error).toContain("คนที่มาด้วย")
+      expect(r.error).toContain("20:00–21:00")
+    }
+    // ห้ามมีบิลหลุดลงฐานเลยแม้แถวเดียว
+    expect(capture.insert).toHaveLength(0)
+  })
+
+  it('เลือก "คนที่มาด้วย" (ที่นั่ง 2) → บันทึกได้ และบิลเก็บที่นั่ง 2', async () => {
+    const capture = { insert: [] as unknown[] }
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase(tablesFor([{ data: [otherTherapistCard] }], capture)) as never
+    )
+
+    const r = await createSale(saleForm({ guest_seat: "2" }))
+
+    expect(r.ok).toBe(true)
+    const saleRow = capture.insert[0] as { guest_seat: number; customer_id: string }
+    expect(saleRow.guest_seat).toBe(2)
+    // เงินยังผูกคนจ่ายคนเดิม — ที่นั่งไม่เปลี่ยนเจ้าของเงิน
+    expect(saleRow.customer_id).toBe(CUST)
+  })
+
+  it("ไม่มีคิวซ้อน → ที่นั่งเริ่มต้นเป็นเจ้าของบิล (1)", async () => {
+    const capture = { insert: [] as unknown[] }
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase(tablesFor([{ data: [] }], capture)) as never
+    )
+
+    const r = await createSale(saleForm())
+
+    expect(r.ok).toBe(true)
+    expect((capture.insert[0] as { guest_seat: number }).guest_seat).toBe(1)
+  })
+
+  it("หมอคนเดียวกันต่อคอร์ส (เวลาทับเพราะคีย์เวลาเท่ากัน) → ไม่บล็อก ไม่ใช่เรื่องที่นั่ง", async () => {
+    const capture = { insert: [] as unknown[] }
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase(
+        tablesFor([{ data: [{ ...otherTherapistCard, therapist_id: "th1" }] }], capture)
+      ) as never
+    )
+
+    const r = await createSale(saleForm())
+
+    expect(r.ok).toBe(true)
+  })
+
+  it("ด่านที่นั่งเช็คไม่สำเร็จ (query พัง) → ไม่บล็อกเงิน บิลต้องเข้าระบบ", async () => {
+    const capture = { insert: [] as unknown[] }
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase(
+        tablesFor([{ data: null, error: { message: "timeout" } }], capture)
+      ) as never
+    )
+
+    const r = await createSale(saleForm())
+
+    expect(r.ok).toBe(true)
+    expect(capture.insert).toHaveLength(2) // บิล + การ์ดคิวที่สร้างให้อัตโนมัติ
+  })
+
+  it("ลูกค้าเดินเข้าไม่ผูกระเบียน (ไม่มี customer_id) → ไม่ยิงด่าน ไม่บล็อก", async () => {
+    const capture = { insert: [] as unknown[] }
+    vi.mocked(createClient).mockResolvedValue(
+      fakeSupabase(tablesFor([{ data: [otherTherapistCard] }], capture)) as never
+    )
+
+    const r = await createSale(
+      baseFormData({
+        therapist_id: "th1",
+        service_id: "svc1",
+        payment_method: "เงินสด",
+        discount: "0",
+        sale_time: "20:00",
+      })
+    )
+
+    expect(r.ok).toBe(true)
+  })
+})
+
+describe("updateSale — แก้ที่นั่งย้อนหลังได้ และฟอร์มที่ไม่มีช่องนี้ต้องไม่ล้างที่นั่งเดิม", () => {
+  function tablesFor(captured: { update: unknown[] }) {
+    return {
+      sales: seqTable(
+        [
+          { data: { sale_date: "2026-08-10", credit_used: 0, customer_id: CUST,
+                    updated_at: "v1", payment_method: "เงินสด", bill_id: null } },
+          { data: [{ id: SALE }] },
+        ],
+        captured
+      ),
+      bill_payments: seqTable([{ data: null, count: 0 }]),
+      services: seqTable([{ data: { name: "นวดไทย", price: 500, commission: 100, duration_min: 60 } }]),
+      queue_entries: seqTable([{ data: null }]),
+      point_transactions: seqTable([{ data: null }]),
+      v_point_balances: seqTable([{ data: { balance: 0 } }]),
+      v_topup_balances: seqTable([{ data: [] }]),
+    }
+  }
+
+  it("เลือกคนที่ 2 ในกล่องแก้บิล → เขียนที่นั่ง 2 (คู่ที่ถูกคีย์เป็นคนเดียวแก้ได้)", async () => {
+    const captured: { update: unknown[] } = { update: [] }
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase(tablesFor(captured)) as never)
+
+    const r = await updateSale(SALE, baseFormData({
+      updated_at: "v1",
+      therapist_id: "th1",
+      service_id: "svc1",
+      payment_method: "เงินสด",
+      discount: "0",
+      customer_id: CUST,
+      guest_seat: "2",
+    }))
+
+    expect(r.ok).toBe(true)
+    expect((captured.update[0] as { guest_seat: number }).guest_seat).toBe(2)
+  })
+
+  it("ฟอร์มไม่ส่งช่องที่นั่งมาเลย → patch ต้องไม่มี guest_seat (ห้ามล้างเป็น 1 เงียบๆ)", async () => {
+    const captured: { update: unknown[] } = { update: [] }
+    vi.mocked(createClient).mockResolvedValue(fakeSupabase(tablesFor(captured)) as never)
+
+    const r = await updateSale(SALE, baseFormData({
+      updated_at: "v1",
+      therapist_id: "th1",
+      service_id: "svc1",
+      payment_method: "เงินสด",
+      discount: "0",
+      customer_id: CUST,
+    }))
+
+    expect(r.ok).toBe(true)
+    expect(captured.update[0] as object).not.toHaveProperty("guest_seat")
   })
 })

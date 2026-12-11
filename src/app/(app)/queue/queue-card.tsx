@@ -34,6 +34,7 @@ import {
   startMassage,
 } from "./queue-actions"
 import { shortBedName, type Bed } from "@/lib/beds"
+import { seatLabel } from "@/lib/guest-seat"
 import { type QueueEntry } from "./queue-board"
 import {
   Dialog,
@@ -411,6 +412,9 @@ export function QueueCard({
         </p>
         <p className="truncate leading-tight text-slate-600">
           👤 {entry.customer_name || "ไม่ระบุลูกค้า"}
+          {/* กลุ่มที่จองในนามคนเดียว — ป้ายที่นั่งบอกว่าการ์ดนี้คือคนที่เท่าไหร่ของบิล
+              ไม่งั้นสามการ์ดชื่อเดียวกันเรียกผิดคนกันทั้งวัน (สเปก 11/12/2569) */}
+          {seatLabel(entry.guest_seat) && ` · ${seatLabel(entry.guest_seat)}`}
           {groupSize > 1 && ` · กลุ่ม ${groupSize} คน`}
           {entry.is_request && " · 💖รีเควส"}
         </p>
@@ -497,7 +501,10 @@ export function QueueCard({
                 ⚠️ ชำระเงินแล้วแต่ยังไม่บันทึกเวลาเริ่มนวด — กดใส่ย้อนหลังให้ข้อมูลครบ
               </p>
             )}
-            <p>ลูกค้า: {entry.customer_name || "ไม่ระบุ"}</p>
+            <p>
+              ลูกค้า: {entry.customer_name || "ไม่ระบุ"}
+              {seatLabel(entry.guest_seat) && ` (${seatLabel(entry.guest_seat)} ของบิลนี้)`}
+            </p>
             <p>
               หมอ: {therapistName ?? "ยังไม่ระบุ"}
               {entry.is_request && therapistName && (
