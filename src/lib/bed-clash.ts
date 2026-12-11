@@ -1,4 +1,4 @@
-import { normalizeSeat } from "./guest-seat"
+import { MAX_SEAT, OWNER_SEAT, normalizeSeat } from "./guest-seat"
 import { bedSegments, bedStartMin, minToTime, overlaps } from "./queue"
 
 /** คอลัมน์ที่ต้อง select มาให้ firstClash — ให้ทุกทางเข้าดึงชุดเดียวกัน */
@@ -158,4 +158,23 @@ export function seatClashMessage(clash: SeatClashRow): string {
     ") — คนเดียวนวดสองเตียงพร้อมกันไม่ได้ · " +
     'ถ้าเป็นคนที่มาด้วยกัน ให้เลือก "คนที่มาด้วย" ก่อนบันทึก · ถ้าคีย์เวลาผิด ให้แก้เวลาให้ไม่ทับกัน'
   )
+}
+
+/**
+ * ที่นั่งที่ "ควรเลือก" ให้การ์ดใบนี้ — ที่นั่งเล็กสุดที่ไม่ขัดกับการ์ดใบอื่นของลูกค้าคนเดียวกัน
+ *
+ * ใช้กับการ์ดที่ไม่มีที่นั่งติดมา (จองไลน์/การ์ดก่อน 11/12/2569/คีย์การ์ดเดี่ยวทีละใบ):
+ * ถ้าปล่อยเป็น "เจ้าของบิล" ทุกใบ ด่าน firstSeatClash จะบล็อกใบที่สองทันทีทั้งที่เป็นคนละคนจริง
+ * จอเก็บเงินจึงเลือกที่นั่งว่างให้ล่วงหน้า พนักงานไม่ต้องเดา (แก้ทับได้เสมอ)
+ */
+export function suggestSeat(
+  rows: SeatClashRow[],
+  candidate: { therapistId: string | null; startMin: number; durationMin: number },
+  excludeIds: string[] = []
+): number {
+  if (!candidate.therapistId) return OWNER_SEAT
+  for (let seat = OWNER_SEAT; seat <= MAX_SEAT; seat++) {
+    if (!firstSeatClash(rows, { ...candidate, seat }, excludeIds)) return seat
+  }
+  return OWNER_SEAT
 }
