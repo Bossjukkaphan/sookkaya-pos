@@ -1,3 +1,4 @@
+import { normalizeSeat } from "./guest-seat"
 import { bedSegments, bedStartMin, minToTime, overlaps } from "./queue"
 
 /** คอลัมน์ที่ต้อง select มาให้ firstClash — ให้ทุกทางเข้าดึงชุดเดียวกัน */
@@ -87,4 +88,74 @@ export function clashLabel(clash: ClashRow): string {
   const s = bedStartMin(clash)
   const who = clash.customer_name ? `คุณ${clash.customer_name}` : clash.service_name
   return `${minToTime(s)}–${minToTime(s + clash.duration_min)} (คิว${who})`
+}
+
+/** การ์ดคิวเท่าที่ต้องใช้ตรวจว่าที่นั่งเดียวกันซ้อนเวลากันไหม */
+export type SeatClashRow = {
+  id: string
+  therapist_id: string | null
+  start_time: string
+  duration_min: number
+  started_at?: string | null
+  guest_seat?: number | null
+  customer_name?: string | null
+  service_name?: string
+}
+
+/** คอลัมน์ที่ต้อง select ให้ sameSeatOverlap — ให้ทุกทางเข้าดึงชุดเดียวกัน */
+export const SEAT_CLASH_COLUMNS =
+  "id, customer_name, service_name, duration_min, start_time, started_at, therapist_id, guest_seat"
+
+/**
+ * ใบแรกที่ "ลูกค้าคนเดียวกัน ที่นั่งเดียวกัน เวลาทับกัน แต่หมอคนละคน" — ไม่พบคืน null
+ *
+ * กฎนี้ผิดไม่ได้: คนเดียวนวดสองเตียงพร้อมกันไม่ได้จริงๆ เจอแบบนี้คือลงผิดเสมอ —
+ * ไม่ใช่คนเดิม (ต้องเป็นคนที่มาด้วย ที่นั่งถัดไป) หรือคีย์เวลาผิด
+ *
+ * หมอคนเดียวกันไม่เข้าข่าย — นั่นคือรายการต่อคอร์ส/บิลซ้ำ ซึ่งด่านเตียงกับหน้าจอดูอยู่แล้ว
+ */
+export function firstSeatClash(
+  rows: SeatClashRow[],
+  candidate: {
+    therapistId: string | null
+    startMin: number
+    durationMin: number
+    seat: number
+  },
+  excludeIds: string[] = []
+): SeatClashRow | null {
+  if (!candidate.therapistId) return null
+  const seat = normalizeSeat(candidate.seat)
+  return (
+    rows.find(
+      (row) =>
+        !excludeIds.includes(row.id) &&
+        !!row.therapist_id &&
+        row.therapist_id !== candidate.therapistId &&
+        normalizeSeat(row.guest_seat) === seat &&
+        overlaps(
+          bedStartMin({
+            start_time: row.start_time,
+            started_at: row.started_at ?? null,
+          }),
+          row.duration_min,
+          candidate.startMin,
+          candidate.durationMin
+        )
+    ) ?? null
+  )
+}
+
+/** ข้อความบอกพนักงานว่าติดอะไรและต้องทำอะไรต่อ — ต้องบอกทางออกเสมอ ไม่ใช่แค่ปฏิเสธ */
+export function seatClashMessage(clash: SeatClashRow): string {
+  const start = bedStartMin({
+    start_time: clash.start_time,
+    started_at: clash.started_at ?? null,
+  })
+  const when = `${minToTime(start)}–${minToTime(start + clash.duration_min)}`
+  return (
+    `ลูกค้าคนนี้มีคิวกับหมอคนอื่นซ้อนเวลาอยู่แล้ว (${when} ${clash.service_name ?? ""}`.trim() +
+    ") — คนเดียวนวดสองเตียงพร้อมกันไม่ได้ · " +
+    'ถ้าเป็นคนที่มาด้วยกัน ให้เลือก "คนที่มาด้วย" ก่อนบันทึก · ถ้าคีย์เวลาผิด ให้แก้เวลาให้ไม่ทับกัน'
+  )
 }

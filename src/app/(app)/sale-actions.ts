@@ -25,13 +25,17 @@ import {
 } from "@/lib/topup-credit"
 import { parsePaymentLines, primaryMethod } from "@/lib/payments"
 import { pointExpiryDate, pointsForSale } from "@/lib/points"
-import { bedSegments, queueMirrorFromSale } from "@/lib/queue"
+import { bedSegments, queueMirrorFromSale, timeToMin } from "@/lib/queue"
 import {
   CLASH_COLUMNS,
   CLASH_STATUS_FILTER,
+  SEAT_CLASH_COLUMNS,
   clashLabel,
   firstBedClash,
+  firstSeatClash,
+  seatClashMessage,
 } from "@/lib/bed-clash"
+import { normalizeSeat } from "@/lib/guest-seat"
 
 export type SaleResult =
   | {
@@ -216,6 +220,10 @@ export async function createSale(formData: FormData): Promise<SaleResult> {
   const rawCustomerId = String(formData.get("customer_id") ?? "").trim()
   let customerId = rawCustomerId === "" ? null : rawCustomerId
 
+  // ที่นั่งในบิล (สเปก 11/12/2569): 1 = เจ้าของบิล (คนจ่าย) · 2+ = คนที่มาด้วยของใบเดียวกัน
+  // คนที่มาด้วยไม่ต้องมีชื่อ/เบอร์ และไม่สร้างระเบียนลูกค้า — เงินยังผูกคนจ่ายทุกแถวเหมือนเดิม
+  const guestSeat = normalizeSeat(formData.get("guest_seat"))
+
   // นโยบายร้าน: ทุกคนเป็นสมาชิกสะสมแต้ม — บิลที่พิมพ์ชื่อ+เบอร์ใหม่ (ไม่ได้เลือกจากระบบ)
   // ให้จับคู่ลูกค้าด้วยเบอร์: เจอ = ผูกคนเดิม (แต้มสะสมต่อเนื่อง) · ไม่เจอ = สร้างลูกค้าใหม่ให้
   // ไม่มีเบอร์ = ผูกไม่ได้ (เบอร์คือกุญแจกันสร้างคนซ้ำ) — บิลยังบันทึกได้ แค่ไม่ได้แต้ม
@@ -386,6 +394,38 @@ export async function createSale(formData: FormData): Promise<SaleResult> {
     ? String(formData.get("sale_time"))
     : nowTimeInShopTz()
 
+  // ด่านกันลงผิด "คนเดียวนวดสองเตียงพร้อมกัน" (กติกาเจ้าของร้าน 11/12/2569 — บล็อกก่อนบันทึก)
+  //
+  // ต่างจากด่านเตียง (bedClashWarning) ที่เป็นแค่คำเตือนเพราะเงินต้องเข้าระบบเสมอ: ตรงนี้บล็อก
+  // เพราะข้อมูลที่กำลังจะลงไป "ผิดแน่นอน" ไม่ใช่อาจจะผิด — ลูกค้าคนเดียวกัน ที่นั่งเดียวกัน
+  // เวลาทับกัน แต่หมอคนละคน เป็นไปไม่ได้ทางกายภาพ (คนเดียวนวดสองเตียงพร้อมกันไม่ได้)
+  // และทางออกห่างแค่คลิกเดียว — เลือก "คนที่มาด้วย" แล้วกดบันทึกใหม่ เงินจึงไม่เคยค้าง
+  //
+  // ก่อนมีด่านนี้: 10/12/2569 มี 7 คู่ลงแบบนี้ทั้งวัน จำนวนลูกค้าของร้านต่ำกว่าจริง 7 คน
+  if (customerId && therapistId) {
+    const { data: sameCustomerCards, error: seatQueryError } = await supabase
+      .from("queue_entries")
+      .select(SEAT_CLASH_COLUMNS)
+      .eq("queue_date", saleDate)
+      .eq("customer_id", customerId)
+      .not("status", "in", CLASH_STATUS_FILTER)
+    // query พลาด (network/RLS) = ไม่บล็อก — ห้ามกันไม่ให้เก็บเงินเพราะเช็คไม่สำเร็จ
+    // (ด่านกระทบยอด seat_same_time_two_therapists เฝ้าให้อีกชั้นหลังบ้าน)
+    if (!seatQueryError) {
+      const seatClash = firstSeatClash(
+        sameCustomerCards ?? [],
+        {
+          therapistId,
+          startMin: timeToMin(saleTime),
+          durationMin: service.duration_min ?? 60,
+          seat: guestSeat,
+        },
+        linkedQueueId ? [linkedQueueId] : []
+      )
+      if (seatClash) return { ok: false, error: seatClashMessage(seatClash) }
+    }
+  }
+
   const { data: inserted, error } = await supabase
     .from("sales")
     .insert({
@@ -420,6 +460,8 @@ export async function createSale(formData: FormData): Promise<SaleResult> {
         : null,
       // บิลชุด (ลูกค้าคนเดียวหลายรายการจ่ายรวม) — ไม่กระทบสูตรเงินเช่นกัน
       bill_id: billId,
+      // ที่นั่ง: ใครมานวดจริง (1 = คนจ่าย · 2+ = คนที่มาด้วย) — ไม่กระทบสูตรเงินเช่นกัน
+      guest_seat: guestSeat,
       // บรรทัดชำระ (สเปก 2026-08-01): มี field payments (แม้ "[]") และไม่ใช่ Gowabi/KOL → tracked
       payments_tracked: wantsTracking,
       // metadata ของบิล (ที่มา/ช่องทางย่อย/เตียง/หมายเหตุ) — ไม่กระทบสูตรเงิน
@@ -585,6 +627,7 @@ export async function createSale(formData: FormData): Promise<SaleResult> {
       customer_id: customerId,
       customer_name: String(formData.get("customer_name") ?? "").trim() || null,
       customer_phone: String(formData.get("customer_phone") ?? "").trim() || null,
+      guest_seat: guestSeat,
       is_request: isRequest,
       private_room: privateRoom,
       start_time: saleTime,
@@ -917,6 +960,10 @@ export async function updateSale(
       customer_id: customerId,
       customer_name: String(formData.get("customer_name") ?? "").trim() || null,
       customer_phone: String(formData.get("customer_phone") ?? "").trim() || null,
+      // ที่นั่ง: ฟอร์มที่ไม่มีช่องนี้ (เดือนปิดงวด/เรียกจากที่อื่น) ต้องไม่ล้างที่นั่งเดิมเป็น 1
+      ...(formData.get("guest_seat") === null
+        ? {}
+        : { guest_seat: normalizeSeat(formData.get("guest_seat")) }),
       therapist_id: therapistId,
       service_id: serviceId,
       service_name: service.name,

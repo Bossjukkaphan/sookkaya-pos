@@ -1325,6 +1325,7 @@ export type Database = {
           customer_phone: string | null
           duration_min: number
           group_id: string | null
+          guest_seat: number | null
           id: string
           is_request: boolean
           line_user_id: string | null
@@ -1354,6 +1355,7 @@ export type Database = {
           customer_phone?: string | null
           duration_min: number
           group_id?: string | null
+          guest_seat?: number | null
           id?: string
           is_request?: boolean
           line_user_id?: string | null
@@ -1382,6 +1384,7 @@ export type Database = {
           customer_phone?: string | null
           duration_min?: number
           group_id?: string | null
+          guest_seat?: number | null
           id?: string
           is_request?: boolean
           line_user_id?: string | null
@@ -1553,6 +1556,7 @@ export type Database = {
           discount: number
           edited_by: string | null
           group_id: string | null
+          guest_seat: number | null
           id: string
           is_request: boolean
           member_status: string | null
@@ -1591,6 +1595,7 @@ export type Database = {
           discount?: number
           edited_by?: string | null
           group_id?: string | null
+          guest_seat?: number | null
           id?: string
           is_request?: boolean
           member_status?: string | null
@@ -1628,6 +1633,7 @@ export type Database = {
           discount?: number
           edited_by?: string | null
           group_id?: string | null
+          guest_seat?: number | null
           id?: string
           is_request?: boolean
           member_status?: string | null
@@ -2096,8 +2102,10 @@ export type Database = {
       }
       v_daily_summary: {
         Row: {
+          bills: number | null
           cash_in: number | null
           discount_total: number | null
+          heads: number | null
           net_revenue: number | null
           room_fee_total: number | null
           sale_date: string | null

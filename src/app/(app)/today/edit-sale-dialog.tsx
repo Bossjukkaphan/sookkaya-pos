@@ -18,6 +18,7 @@ import { deleteBillPayment, updateBillPaymentAmount, updateBillPaymentMethod } f
 import { PAYMENT_AMOUNT_EDIT_REASONS, type PaymentAmountEditReason } from "@/lib/payments"
 import { CollectDueDialog } from "../collect-due-dialog"
 import { CustomerPicker } from "../pos/customer-picker"
+import { OWNER_SEAT, normalizeSeat } from "@/lib/guest-seat"
 import { computeSaleAmounts } from "@/lib/sale-math"
 import { HAPPY_HOUR_KEY, happyHourDiscountBaht, promoDiscountBaht, promoKey } from "@/lib/promo"
 import { isCreditExpiredOn, isCreditFrozen } from "@/lib/member-credit"
@@ -85,6 +86,8 @@ export type EditableSale = {
   customer_id: string | null
   customer_name: string | null
   customer_phone: string | null
+  /** ที่นั่งในบิล: 1 = เจ้าของบิล · 2+ = คนที่มาด้วย · null = บิลก่อน 11/12/2569 (ถือเป็นเจ้าของบิล) */
+  guest_seat: number | null
   coupon_promo: string | null
   discount: number
   net_amount: number
@@ -534,6 +537,26 @@ function EditSaleForm({
         billDate={sale.sale_date}
         requireMember={isMemberCredit}
       />
+
+      {/* ที่นั่งในบิล — ทางแก้เมื่อคู่/กลุ่มถูกคีย์เป็นลูกค้าคนเดียว (จำนวนหัวคนของวันจะขาด)
+          แก้ตรงนี้ไม่ขยับเงินแม้บาทเดียว เงินยังผูกลูกค้าคนเดิมตามเดิม */}
+      <div className="space-y-1">
+        <Label htmlFor={`guest_seat-${sale.id}`}>ใครมานวด</Label>
+        <select
+          id={`guest_seat-${sale.id}`}
+          name="guest_seat"
+          className={SELECT_CLASS}
+          defaultValue={normalizeSeat(sale.guest_seat)}
+          disabled={!saleEditable}
+        >
+          <option value={OWNER_SEAT}>เจ้าของบิล (คนที่ชื่ออยู่ด้านบน)</option>
+          {[2, 3, 4, 5, 6].map((n) => (
+            <option key={n} value={n}>
+              คนที่ {n} ที่มาด้วยกัน (ไม่ต้องมีชื่อ)
+            </option>
+          ))}
+        </select>
+      </div>
 
       {/* ช่องทางชำระเงิน */}
       <fieldset className="space-y-2">

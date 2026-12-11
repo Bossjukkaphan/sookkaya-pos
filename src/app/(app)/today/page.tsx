@@ -5,7 +5,7 @@ import { getMyProfile } from "@/lib/auth"
 import { canEditPaymentMethodOn } from "@/lib/accounting-window"
 import { getServicesCached, getTherapistsCached } from "@/lib/cached-lookups"
 import { formatThaiDate, todayInShopTz } from "@/lib/datetime"
-import { formatBaht } from "@/lib/constants"
+import { GUEST_SEAT_SINCE, formatBaht } from "@/lib/constants"
 import { billTotal, groupSalesByBill } from "@/lib/bill"
 import { TIER_COLOR, TIER_COLOR_DEFAULT, tierLabel } from "@/lib/tier-colors"
 import { MONEY_INFO } from "@/lib/money-info"
@@ -91,7 +91,9 @@ export default async function TodayPage({
     getTherapistsCached(),
     supabase
       .from("v_daily_summary")
-      .select("sale_date, sessions, volume, net_revenue, cash_in, discount_total, room_fee_total")
+      .select(
+        "sale_date, sessions, volume, net_revenue, cash_in, discount_total, room_fee_total, heads, bills"
+      )
       .gte("sale_date", from)
       .lte("sale_date", to),
     // เงินจริงตามบรรทัดชำระ (บิลเก่า/Gowabi/KOL ถูก view สังเคราะห์ให้เป็นบรรทัดเดียวเท่าสูตรเดิม) —
@@ -230,6 +232,8 @@ export default async function TodayPage({
   const totalNetRevenue = summaryRows.reduce((sum, d) => sum + Number(d.net_revenue ?? 0), 0)
   const totalCashIn = summaryRows.reduce((sum, d) => sum + Number(d.cash_in ?? 0), 0)
   const totalSessions = summaryRows.reduce((sum, d) => sum + Number(d.sessions ?? 0), 0)
+  // ใบจ่ายเงิน (บิลชุด/บิลกลุ่มนับใบเดียว) — บวกข้ามวันได้ แต่ละวันไม่ทับกัน
+  const totalBills = summaryRows.reduce((sum, d) => sum + Number(d.bills ?? 0), 0)
   // เงินเติมสมาชิกในช่วงที่เลือก — เป็นส่วนหนึ่งของ "เงินเข้าจริง" จึงโชว์ให้ตามรอยได้
   const totalTopup = (topups ?? []).reduce((s, t) => s + Number(t.cash_received ?? 0), 0)
   // เลขอ้างอิงไว้เช็คกับจอ ThaiHand เท่านั้น — สูตรเดียวกับ "รายรับทั้งหมด" ของเขา
@@ -251,6 +255,11 @@ export default async function TodayPage({
   // ลูกค้าไม่ซ้ำ: นับข้ามวันไม่ได้ (คนเดิมมาสองวันยังคือหนึ่งคน) และผลรวมรายวันก็บวกกันไม่ได้
   // โหมดวันเดียวรายการไม่โดนตัด (วันหนึ่งแทบไม่ถึง ROW_CAP) จึงนับจากแถวที่โหลดมาได้ครบ
   // โหมดช่วงวันเลยไม่โชว์ เพราะทั้งโดนเพดานตัดและ distinct บวกข้ามวันไม่ได้อยู่แล้ว
+  // หัวคนจริงของวัน (สเปก 11/12/2569): คนที่มาด้วยในบิลเดียวกันนับแยกหัว แม้ไม่มีชื่อในระบบ
+  // โหมดช่วงวันไม่โชว์ด้วยเหตุผลเดียวกับลูกค้าไม่ซ้ำ — คนเดิมมาสองวันบวกกันไม่ได้
+  const totalHeads = isSingleDay
+    ? summaryRows.reduce((sum, d) => sum + Number(d.heads ?? 0), 0)
+    : null
   const distinctCustomers = isSingleDay
     ? new Set(
         rows.map((s) => s.customer_id).filter((id): id is string => Boolean(id))
@@ -513,19 +522,31 @@ export default async function TodayPage({
 
       {/* ตัวเลขปฏิบัติการ — กำไรเขียว/แดงตามสัญญาณเดียวกันทุกหน้า */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {/* สามหน่วยที่ไม่เท่ากันและเคยถูกอ่านสลับกัน (ตรวจ 10/12/2569 เทียบกับ Thai Hand):
+            เซสชัน = รายการบริการ · หัวคน = คนที่มานวดจริง · ลูกค้าไม่ซ้ำ = ระเบียนลูกค้า
+            วันนั้น 27 รายการ / 26 หัวคน / 19 ลูกค้า — ต้องเห็นพร้อมกันถึงจะไม่สับสนอีก */}
         <StatCard
           label="เซสชัน"
           value={String(totalSessions)}
-          hint={distinctCustomers !== null ? `${distinctCustomers} ลูกค้า` : undefined}
+          hint={
+            [
+              totalHeads !== null
+                ? `${totalHeads} หัวคน${to < GUEST_SEAT_SINCE ? " (วันก่อน 11 ธ.ค. = เท่าลูกค้าไม่ซ้ำ)" : ""}`
+                : null,
+              distinctCustomers !== null ? `${distinctCustomers} ลูกค้าไม่ซ้ำ` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
+          }
         />
         <StatCard
-          label="เฉลี่ย/บิล"
+          label="เฉลี่ย/ใบจ่ายเงิน"
           value={
-            totalSessions > 0
-              ? `${formatBaht(Math.round(totalVolume / totalSessions))} ฿`
+            totalBills > 0
+              ? `${formatBaht(Math.round(totalVolume / totalBills))} ฿`
               : "—"
           }
-          hint="ยอดรับจริง ÷ จำนวนบิล"
+          hint={`ยอดขาย ÷ ${totalBills} ใบ (บิลชุด/กลุ่ม = ใบเดียว)`}
         />
         <StatCard
           label="ค่ามือรวม"
@@ -763,6 +784,8 @@ type SaleRecord = {
   customer_id: string | null
   customer_name: string | null
   customer_phone: string | null
+  /** ที่นั่งในบิล (1 = เจ้าของบิล · 2+ = คนที่มาด้วย) · null = บิลก่อน 11/12/2569 */
+  guest_seat: number | null
   price_normal: number | string | null
   discount: number | string | null
   coupon_promo: string | null
@@ -822,6 +845,7 @@ function SaleRow({
     service_name: s.service_name,
     therapist_id: s.therapist_id,
     customer_id: s.customer_id,
+    guest_seat: s.guest_seat,
     customer_name: s.customer_name,
     customer_phone: s.customer_phone,
     coupon_promo: s.coupon_promo,

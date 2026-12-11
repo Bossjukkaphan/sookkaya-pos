@@ -53,6 +53,7 @@ import { Time24Field } from "@/components/time24-field"
 import { Card, CardContent } from "@/components/ui/card"
 import { ServiceCombobox } from "@/components/service-combobox"
 import { busyBedIds, timeToMin } from "@/lib/queue"
+import { OWNER_SEAT, seatLabel } from "@/lib/guest-seat"
 
 type Therapist = { id: string; name: string }
 type Service = {
@@ -106,6 +107,9 @@ export type PosInitial = {
   isRequest: boolean
   /** ห้องสปาส่วนตัวจากคิว — ติ๊กให้เลย +100 (ลูกค้าจ่าย) */
   privateRoom: boolean
+  /** ที่นั่งของการ์ด (1 = เจ้าของบิล · 2+ = คนที่มาด้วย) — บิลต้องเก็บที่นั่งเดียวกับการ์ด
+   *  ไม่งั้นกลุ่มที่จองมาด้วยกันจะกลายเป็นหัวคนเดียวตอนเก็บเงิน */
+  guestSeat: number
 }
 
 export function PosForm({
@@ -141,6 +145,8 @@ export function PosForm({
   const [paymentMethod, setPaymentMethod] = useState("")
   const [discount, setDiscount] = useState("")
   const [gowabiNet, setGowabiNet] = useState("")
+  // ที่นั่งในบิล — มาจากการ์ดคิวถ้าเก็บเงินจากคิว · คีย์ตรงเริ่มที่เจ้าของบิล
+  const [guestSeat, setGuestSeat] = useState(initial?.guestSeat ?? OWNER_SEAT)
   // มาจากคิวที่ติ๊กรีเควสไว้ → ติ๊กให้เลย ไม่ต้องจำมากรอกซ้ำ
   const [isRequest, setIsRequest] = useState(initial?.isRequest ?? false)
   const [privateRoom, setPrivateRoom] = useState(initial?.privateRoom ?? false)
@@ -476,6 +482,8 @@ export function PosForm({
           "customer_id",
           "customer_name",
           "customer_phone",
+          // บิลชุด = ลูกค้าคนเดิมทำหลายคอร์ส → ที่นั่งต้องเป็นคนเดิมทุกรายการ ไม่ใช่คนใหม่
+          "guest_seat",
           "payment_method",
           "source",
           "booking_channel",
@@ -633,6 +641,32 @@ export function PosForm({
         billDate={billDate}
         requireMember={isMemberCredit}
       />
+
+      {/* ใครมานวดในบิลนี้ (สเปก 11/12/2569)
+          คู่/ครอบครัวที่มาด้วยกันแต่จ่ายรวมในนามคนเดียว ต้องแยก "ที่นั่ง" ไม่งั้นจำนวนลูกค้า
+          ของร้านต่ำกว่าหัวคนจริง (10/12/2569 ต่ำไป 7 คนในวันเดียว) — คนที่มาด้วยไม่ต้องมี
+          ชื่อหรือเบอร์ และไม่สร้างระเบียนลูกค้าใหม่ เงินยังผูกคนจ่ายคนเดิมทุกบาท */}
+      <div className="space-y-1">
+        <Label htmlFor="guest_seat">ใครมานวด</Label>
+        <select
+          id="guest_seat"
+          name="guest_seat"
+          value={guestSeat}
+          className="h-10 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none"
+          onChange={(e) => setGuestSeat(Number(e.target.value))}
+        >
+          <option value={OWNER_SEAT}>เจ้าของบิล (คนที่ชื่ออยู่ด้านบน)</option>
+          {[2, 3, 4, 5, 6].map((n) => (
+            <option key={n} value={n}>
+              {seatLabel(n)} ที่มาด้วยกัน (ไม่ต้องมีชื่อ)
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-slate-500">
+          มาด้วยกันหลายคนแต่จ่ายรวมในนามคนเดียว → คนที่สองขึ้นไปเลือก &quot;คนที่ 2/3/4&quot;
+          ชื่อลูกค้าใช้ชื่อคนจ่ายได้เลย ระบบจะนับหัวคนให้ถูกเอง
+        </p>
+      </div>
 
       {Boolean(customerId) && usableCredit <= 0 && creditBalance > 0 && (
         <p className="text-sm text-amber-700">
