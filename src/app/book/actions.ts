@@ -392,7 +392,12 @@ export async function createBookingRequest(
 
   const groupId = input.people.length > 1 ? crypto.randomUUID() : null
   const { error } = await db.from("queue_entries").insert(
-    input.people.map((p) => ({
+    // ที่นั่ง (สเปก 11/12/2569): ลูกค้าหนึ่งคนจองให้หลายคนในเวลาเดียวกัน ทุกใบผูกระเบียนลูกค้า
+    // ของคนจองคนเดียว → ต้องใส่ที่นั่ง 1..n ตั้งแต่ตอนจอง ไม่งั้นตอนเก็บเงินระบบจะเห็นเป็น
+    // "คนเดียวนวดหลายเตียงพร้อมกัน" และหัวคนของวันจะขาด (วิซาร์ดจองถามจำนวนคนอยู่แล้ว
+    // ทุกใบในคำขอหนึ่งคำขอจึงเป็นคนละคนโดยนิยาม)
+    input.people.map((p, personIndex) => ({
+      guest_seat: personIndex + 1,
       queue_date: input.date,
       start_time: input.time,
       service_id: p.serviceId,

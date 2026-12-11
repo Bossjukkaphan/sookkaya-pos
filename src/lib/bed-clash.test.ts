@@ -5,6 +5,7 @@ import {
   firstBedClash,
   firstClash,
   firstSeatClash,
+  suggestSeat,
   seatClashMessage,
   type ClashRow,
   type SeatClashRow,
@@ -244,5 +245,39 @@ describe("seatClashMessage", () => {
     expect(msg).toContain("10:15–11:45")
     expect(msg).toContain("คนที่มาด้วย")
     expect(msg).toContain("แก้เวลา")
+  })
+})
+
+describe("suggestSeat — การ์ดที่ไม่มีที่นั่งติดมา (จองไลน์/คีย์ทีละใบ)", () => {
+  it("ไม่มีการ์ดอื่นของลูกค้าคนนี้ → เจ้าของบิล (1)", () => {
+    expect(suggestSeat([], { therapistId: "th1", startMin: 600, durationMin: 60 })).toBe(1)
+  })
+
+  it("มีการ์ดของคนเดียวกันเวลาทับ หมอคนอื่น ที่นั่ง 1 → เสนอที่นั่ง 2", () => {
+    const rows = [card({ id: "a", therapist_id: "th-อื่น", start_time: "10:00", duration_min: 60, guest_seat: 1 })]
+    expect(suggestSeat(rows, { therapistId: "th1", startMin: 600, durationMin: 60 })).toBe(2)
+  })
+
+  it("จองไลน์ 3 คนพร้อมกัน ใบที่สาม → เสนอที่นั่ง 3", () => {
+    const rows = [
+      card({ id: "a", therapist_id: "th-a", start_time: "10:00", duration_min: 60, guest_seat: 1 }),
+      card({ id: "b", therapist_id: "th-b", start_time: "10:00", duration_min: 60, guest_seat: 2 }),
+    ]
+    expect(suggestSeat(rows, { therapistId: "th-c", startMin: 600, durationMin: 60 })).toBe(3)
+  })
+
+  it("การ์ดเดิมของตัวเอง (excludeIds) ไม่ทำให้ขยับที่นั่ง", () => {
+    const rows = [card({ id: "self", therapist_id: "th-อื่น", start_time: "10:00", duration_min: 60, guest_seat: 1 })]
+    expect(suggestSeat(rows, { therapistId: "th1", startMin: 600, durationMin: 60 }, ["self"])).toBe(1)
+  })
+
+  it("คนเดิมต่อคอร์สคนละเวลา → ยังเป็นเจ้าของบิล ไม่กลายเป็นคนใหม่", () => {
+    const rows = [card({ id: "a", therapist_id: "th-อื่น", start_time: "08:00", duration_min: 60, guest_seat: 1 })]
+    expect(suggestSeat(rows, { therapistId: "th1", startMin: 600, durationMin: 60 })).toBe(1)
+  })
+
+  it("ยังไม่ระบุหมอ → เจ้าของบิล (ยังตัดสินไม่ได้ว่าชนใคร)", () => {
+    const rows = [card({ id: "a", therapist_id: "th-อื่น", start_time: "10:00", duration_min: 60, guest_seat: 1 })]
+    expect(suggestSeat(rows, { therapistId: null, startMin: 600, durationMin: 60 })).toBe(1)
   })
 })

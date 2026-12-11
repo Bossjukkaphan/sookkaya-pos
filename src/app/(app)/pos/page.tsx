@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server"
 import { getServicesCached, getTherapistsCached } from "@/lib/cached-lookups"
 import { PosForm } from "./pos-form"
 import { GroupPosForm, type GroupPerson } from "./group-pos-form"
+import { SEAT_CLASH_COLUMNS, suggestSeat } from "@/lib/bed-clash"
+import { bedStartMin } from "@/lib/queue"
 
 export const metadata = { title: "บันทึกขาย · สุขกายา POS" }
 
@@ -148,20 +150,45 @@ export default async function PosPage({
 
   // คิวทั้งวันของการ์ดใบนี้ — ให้ฟอร์มรู้ว่าเตียงไหนไม่ว่าง (กรองชุดเดียวกับบอร์ดคิว)
   // ต้องรอ queueEntry ก่อนเพราะยึด "วันของการ์ด" ไม่ใช่วันนี้ (เก็บเงินคิวของวันอื่นได้)
-  const [{ data: queueCustomer }, { data: dayEntries }] = await Promise.all([
-    queueEntry.customer_id
-      ? supabase
-          .from("customers")
-          .select("id, name, phone")
-          .eq("id", queueEntry.customer_id)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-    supabase
-      .from("queue_entries")
-      .select("id, bed_id, bed_id_2, start_time, duration_min, status, started_at")
-      .eq("queue_date", queueEntry.queue_date)
-      .not("status", "in", "(cancelled,rejected)"),
-  ])
+  const [{ data: queueCustomer }, { data: dayEntries }, { data: sameCustomerCards }] =
+    await Promise.all([
+      queueEntry.customer_id
+        ? supabase
+            .from("customers")
+            .select("id, name, phone")
+            .eq("id", queueEntry.customer_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabase
+        .from("queue_entries")
+        .select("id, bed_id, bed_id_2, start_time, duration_min, status, started_at")
+        .eq("queue_date", queueEntry.queue_date)
+        .not("status", "in", "(cancelled,rejected)"),
+      // การ์ดใบอื่นของลูกค้าคนเดียวกันในวันนั้น — ใช้เลือกที่นั่งว่างให้การ์ดที่ไม่มีที่นั่งติดมา
+      // (จองไลน์ที่คนเดียวจองให้หลายคน · การ์ดก่อน 11/12/2569 · คีย์การ์ดเดี่ยวทีละใบ)
+      queueEntry.customer_id
+        ? supabase
+            .from("queue_entries")
+            .select(SEAT_CLASH_COLUMNS)
+            .eq("queue_date", queueEntry.queue_date)
+            .eq("customer_id", queueEntry.customer_id)
+            .not("status", "in", "(cancelled,rejected)")
+        : Promise.resolve({ data: [] }),
+    ])
+
+  // ที่นั่งของการ์ด: ถ้าการ์ดเก็บไว้แล้วใช้ค่านั้น ไม่มีก็เสนอที่นั่งว่างที่ไม่ขัดกับใบอื่น
+  // พนักงานแก้ทับได้ในฟอร์มเสมอ (ด่านตอนบันทึกยังเช็คซ้ำอีกชั้น)
+  const suggestedSeat =
+    queueEntry.guest_seat ??
+    suggestSeat(
+      sameCustomerCards ?? [],
+      {
+        therapistId: queueEntry.therapist_id,
+        startMin: bedStartMin(queueEntry),
+        durationMin: queueEntry.duration_min ?? 60,
+      },
+      [queueEntry.id]
+    )
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -187,7 +214,7 @@ export default async function PosPage({
           privateRoom: queueEntry.private_room,
           // ที่นั่งของการ์ด — บิลต้องเก็บที่นั่งเดียวกับคิว ไม่งั้นกลุ่มที่จองมาด้วยกัน
           // จะกลายเป็นหัวคนเดียวตอนเก็บเงิน (การ์ดเก่าไม่มีค่า = เจ้าของบิล)
-          guestSeat: queueEntry.guest_seat ?? 1,
+          guestSeat: suggestedSeat,
           source: queueEntry.source,
           bedId: queueEntry.bed_id ?? "",
           bookingChannel: queueEntry.booking_channel ?? "",
