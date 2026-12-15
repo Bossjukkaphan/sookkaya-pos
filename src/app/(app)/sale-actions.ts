@@ -24,7 +24,7 @@ import {
   type TopupBucket,
 } from "@/lib/topup-credit"
 import { parsePaymentLines, primaryMethod } from "@/lib/payments"
-import { creditHappyHourError } from "@/lib/promo"
+import { creditPromoBlockError } from "@/lib/promo"
 import { pointExpiryDate, pointsForSale } from "@/lib/points"
 import { bedSegments, queueMirrorFromSale, timeToMin } from "@/lib/queue"
 import {
@@ -268,14 +268,24 @@ export async function createSale(formData: FormData): Promise<SaleResult> {
     return { ok: false, error: "ช่องทางนี้ใช้ร่วมกับเครดิตสมาชิกไม่ได้" }
   }
 
-  // เครดิตสมาชิก + Happy Hour = ลดซ้อนสองชั้น เจ้าของร้านสั่งห้าม 15/12/2569 (ดู creditHappyHourError)
-  // ด่านนี้คือด่านจริง — จอขายเตือนก่อนก็จริง แต่กดผ่านได้ และยังมี CHECK ในฐานข้อมูลซ้อนอีกชั้น
-  const promoBlock = creditHappyHourError({
-    promoName: String(formData.get("coupon_promo") ?? ""),
-    creditUsed: creditRequested,
-    isMemberCredit: paymentMethod === MEMBER_CREDIT_METHOD,
-  })
-  if (promoBlock) return { ok: false, error: promoBlock }
+  // เครดิตสมาชิก + โปรที่ติดธงห้าม (ตอนนี้มี Happy Hours ตัวเดียว) = ลดซ้อนสองชั้น
+  // เจ้าของร้านสั่งห้าม 15/12/2569 · ถามฐานข้อมูลว่าข้อความที่พิมพ์มาเป็นโปรตัวนั้นไหม
+  // ไม่เทียบชื่อเองในโค้ด เพราะ "Happy Hour/Happy Hours/🔥Happy Hour🔥" คือโปรเดียวกัน
+  // และชื่อโปรเปลี่ยนได้จากหน้าตั้งค่า (ดู promo_blocks_member_credit ในฐานข้อมูล)
+  // อ่านไม่ได้ = ปล่อยผ่านชั้นนี้ ทริกเกอร์ฝั่งฐานข้อมูลยังกันให้อีกชั้นเสมอ
+  const promoText = String(formData.get("coupon_promo") ?? "").trim()
+  if (promoText && (paymentMethod === MEMBER_CREDIT_METHOD || creditRequested > 0)) {
+    const { data: promoBlocked } = await supabase.rpc("promo_blocks_member_credit", {
+      txt: promoText,
+    })
+    const promoBlock = creditPromoBlockError({
+      blocksMemberCredit: promoBlocked === true,
+      promoName: promoText,
+      creditUsed: creditRequested,
+      isMemberCredit: paymentMethod === MEMBER_CREDIT_METHOD,
+    })
+    if (promoBlock) return { ok: false, error: promoBlock }
+  }
 
   // วันที่ยอดขาย = วันที่ให้บริการ: บิลที่ผูกคิว (รวมจองล่วงหน้าจากไลน์) ใช้วันของคิว
   // ไม่ใช่วันที่คีย์บิล — ยอดขาย/ค่ามือหมอ/ประกันรายวัน ต้องตกวันเดียวกับที่นวดจริง
@@ -863,14 +873,24 @@ export async function updateSale(
     return { ok: false, error: "ช่องทางนี้ใช้ร่วมกับเครดิตสมาชิกไม่ได้" }
   }
 
-  // เครดิตสมาชิก + Happy Hour = ลดซ้อนสองชั้น เจ้าของร้านสั่งห้าม 15/12/2569 (ดู creditHappyHourError)
-  // ด่านนี้คือด่านจริง — จอขายเตือนก่อนก็จริง แต่กดผ่านได้ และยังมี CHECK ในฐานข้อมูลซ้อนอีกชั้น
-  const promoBlock = creditHappyHourError({
-    promoName: String(formData.get("coupon_promo") ?? ""),
-    creditUsed: creditRequested,
-    isMemberCredit: paymentMethod === MEMBER_CREDIT_METHOD,
-  })
-  if (promoBlock) return { ok: false, error: promoBlock }
+  // เครดิตสมาชิก + โปรที่ติดธงห้าม (ตอนนี้มี Happy Hours ตัวเดียว) = ลดซ้อนสองชั้น
+  // เจ้าของร้านสั่งห้าม 15/12/2569 · ถามฐานข้อมูลว่าข้อความที่พิมพ์มาเป็นโปรตัวนั้นไหม
+  // ไม่เทียบชื่อเองในโค้ด เพราะ "Happy Hour/Happy Hours/🔥Happy Hour🔥" คือโปรเดียวกัน
+  // และชื่อโปรเปลี่ยนได้จากหน้าตั้งค่า (ดู promo_blocks_member_credit ในฐานข้อมูล)
+  // อ่านไม่ได้ = ปล่อยผ่านชั้นนี้ ทริกเกอร์ฝั่งฐานข้อมูลยังกันให้อีกชั้นเสมอ
+  const promoText = String(formData.get("coupon_promo") ?? "").trim()
+  if (promoText && (paymentMethod === MEMBER_CREDIT_METHOD || creditRequested > 0)) {
+    const { data: promoBlocked } = await supabase.rpc("promo_blocks_member_credit", {
+      txt: promoText,
+    })
+    const promoBlock = creditPromoBlockError({
+      blocksMemberCredit: promoBlocked === true,
+      promoName: promoText,
+      creditUsed: creditRequested,
+      isMemberCredit: paymentMethod === MEMBER_CREDIT_METHOD,
+    })
+    if (promoBlock) return { ok: false, error: promoBlock }
+  }
 
   let memberRatio: number | null = null
   // เครดิตคงเหลือหลังหักบิลนี้ — snapshot ใหม่ตามยอดที่แก้ (null = บิลนี้ไม่เกี่ยวกับเครดิตแล้ว)

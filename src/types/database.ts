@@ -1253,6 +1253,7 @@ export type Database = {
       }
       promotions: {
         Row: {
+          blocks_member_credit: boolean
           created_at: string
           discount_pct: number | null
           id: string
@@ -1262,6 +1263,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          blocks_member_credit?: boolean
           created_at?: string
           discount_pct?: number | null
           id?: string
@@ -1270,6 +1272,7 @@ export type Database = {
           name: string
         }
         Update: {
+          blocks_member_credit?: boolean
           created_at?: string
           discount_pct?: number | null
           id?: string
@@ -2575,6 +2578,7 @@ export type Database = {
         Args: { p_sold_by_therapist_id: string }
         Returns: boolean
       }
+      promo_blocks_member_credit: { Args: { txt: string }; Returns: boolean }
       promo_key: { Args: { txt: string }; Returns: string }
       setting_numeric: {
         Args: { p_default: number; p_key: string }
