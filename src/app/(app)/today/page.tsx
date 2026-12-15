@@ -113,7 +113,7 @@ export default async function TodayPage({
     // ใช้ภายใน (Member / ถ่ายคอนเทนต์) ไม่ต้องขึ้นเป็นตัวเลือกให้พนักงานเลือกผิด
     supabase
       .from("promotions")
-      .select("id, name, discount_pct")
+      .select("id, name, discount_pct, blocks_member_credit")
       .eq("is_active", true)
       .neq("kind", "internal")
       .order("name"),

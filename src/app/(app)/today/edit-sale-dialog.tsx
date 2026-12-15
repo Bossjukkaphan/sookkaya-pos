@@ -21,8 +21,7 @@ import { CustomerPicker } from "../pos/customer-picker"
 import { OWNER_SEAT, normalizeSeat, seatOptions } from "@/lib/guest-seat"
 import { computeSaleAmounts } from "@/lib/sale-math"
 import {
-  CREDIT_HAPPY_HOUR_ERROR,
-  creditHappyHourError,
+  creditPromoBlockError,
   HAPPY_HOUR_KEY,
   happyHourDiscountBaht,
   promoDiscountBaht,
@@ -59,7 +58,13 @@ import {
 
 export type Therapist = { id: string; name: string }
 export type Service = { id: string; name: string; price: number; commission: number }
-export type Promotion = { id: string; name: string; discount_pct: number | null }
+export type Promotion = {
+  id: string
+  name: string
+  discount_pct: number | null
+  /** โปรนี้ใช้ร่วมกับเครดิตสมาชิกไม่ได้ (ธงในตาราง promotions) */
+  blocks_member_credit: boolean | null
+}
 export type MemberBalance = {
   credit_balance: number
   credit_granted: number
@@ -309,12 +314,18 @@ function EditSaleForm({
     const svc = services.find((s) => s.id === svcId)
     const promo = promotions.find((p) => p.name === promoName)
     if (!svc || !promo) return
+    // โปรที่ห้ามใช้คู่กับเครดิตสมาชิก — บอกตั้งแต่ตอนเลือก ไม่เติมส่วนลดให้
+    const blocked = creditPromoBlockError({
+      blocksMemberCredit: promo.blocks_member_credit,
+      promoName: promo.name,
+      creditUsed: creditRequestedValue,
+      isMemberCredit,
+    })
+    if (blocked) {
+      toast.error(blocked)
+      return
+    }
     if (promoKey(promo.name) === HAPPY_HOUR_KEY) {
-      // เครดิตสมาชิกใช้ร่วมกับ Happy Hour ไม่ได้ — บอกตั้งแต่ตอนเลือก ไม่เติมส่วนลดให้
-      if (isMemberCredit || creditRequestedValue > 0) {
-        toast.error(CREDIT_HAPPY_HOUR_ERROR)
-        return
-      }
       const hh = happyHourDiscountBaht(svc, services)
       if (hh != null) {
         toast.info(`Happy Hour: จ่ายราคา 60 นาที (ลด ${hh} ฿) · ใช้ จ–ศ ก่อน 12:00`)
@@ -430,7 +441,8 @@ function EditSaleForm({
     const formData = new FormData(event.currentTarget)
 
     // เครดิตสมาชิก + Happy Hour = ลดซ้อน เจ้าของร้านสั่งห้าม 15/12/2569 (ด่านจริงอยู่ที่ updateSale)
-    const promoBlock = creditHappyHourError({
+    const promoBlock = creditPromoBlockError({
+      blocksMemberCredit: promotions.find((p) => p.name === couponPromo)?.blocks_member_credit,
       promoName: couponPromo,
       creditUsed: creditRequestedValue,
       isMemberCredit,

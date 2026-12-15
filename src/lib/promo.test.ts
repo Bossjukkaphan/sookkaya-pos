@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { CREDIT_HAPPY_HOUR_ERROR, creditHappyHourError, promoKey } from "./promo"
+import { creditPromoBlockError, creditPromoBlockMessage, promoKey } from "./promo"
 
 describe("promoKey", () => {
   it("ยุบ Happy Hours ทุกแบบที่พนักงานเคยพิมพ์ให้เป็นคีย์เดียว", () => {
@@ -143,39 +143,52 @@ describe("happyHourDiscountBaht (นวด 90 จ่ายราคา 60)", () 
   })
 })
 
-describe("creditHappyHourError — เครดิตสมาชิกใช้ร่วมกับ Happy Hour ไม่ได้", () => {
-  it("ตัดเครดิตบางส่วนบนบิล Happy Hour = บล็อก", () => {
-    const err = creditHappyHourError({ promoName: "Happy Hours", creditUsed: 80 })
-    expect(err).toBe(CREDIT_HAPPY_HOUR_ERROR)
+describe("creditPromoBlockError — เครดิตสมาชิกใช้ร่วมกับโปรที่ห้ามไว้ไม่ได้", () => {
+  const HH = { blocksMemberCredit: true, promoName: "Happy Hours" }
+
+  it("ตัดเครดิตบางส่วนบนบิลโปรที่ติดธงห้าม = บล็อก", () => {
+    expect(creditPromoBlockError({ ...HH, creditUsed: 80 })).toBe(
+      creditPromoBlockMessage("Happy Hours")
+    )
   })
 
   it("จ่ายด้วยช่องทาง Member Credit เต็มบิล (ยังไม่มีเลขเครดิต) = บล็อก", () => {
     // ฟอร์มเครดิตเต็มบิลไม่ส่ง credit_requested มา — ต้องดูที่ช่องทางจ่ายแทน
-    const err = creditHappyHourError({ promoName: "Happy Hours", isMemberCredit: true })
-    expect(err).toBe(CREDIT_HAPPY_HOUR_ERROR)
+    expect(creditPromoBlockError({ ...HH, isMemberCredit: true })).not.toBeNull()
   })
 
-  it("จับชื่อโปรที่พนักงานพิมพ์มือทุกแบบ (ใช้ promoKey ตัวเดียวกับรายงาน)", () => {
-    for (const name of ["happy hours", "HappyHours", "hApPy hOUrS", "  Happy   Hours "]) {
-      expect(creditHappyHourError({ promoName: name, creditUsed: 1 })).toBe(
-        CREDIT_HAPPY_HOUR_ERROR
-      )
+  it("ธงมาจากข้อมูลโปรฯ ไม่ใช่การเดาจากชื่อ — ชื่อสะกดยังไงก็บล็อกถ้าธงขึ้น", () => {
+    // รูที่เจอ 15/12/2569: เดิมเทียบชื่อตรงๆ กับ "happyhours" ทำให้พิมพ์ "Happy Hour"
+    // (เอกพจน์ ซึ่งเป็น alias ของโปรเดียวกันอยู่แล้ว) หรือ "🔥Happy Hour🔥" หลุดด่าน
+    for (const name of ["Happy Hour", "🔥Happy Hour🔥", "แฮปปี้อาวร์"]) {
+      expect(
+        creditPromoBlockError({ blocksMemberCredit: true, promoName: name, creditUsed: 1 })
+      ).toBe(creditPromoBlockMessage(name))
     }
   })
 
-  it("Happy Hour แต่จ่ายเงินจริง = ผ่าน (โปรฯ ยังใช้ได้ตามปกติ)", () => {
-    expect(creditHappyHourError({ promoName: "Happy Hours", creditUsed: 0 })).toBeNull()
-    expect(creditHappyHourError({ promoName: "Happy Hours" })).toBeNull()
+  it("โปรที่ไม่ติดธง ตัดเครดิตได้ตามปกติ", () => {
+    expect(
+      creditPromoBlockError({ blocksMemberCredit: false, promoName: "ลด 15%", creditUsed: 80 })
+    ).toBeNull()
+    expect(
+      creditPromoBlockError({ blocksMemberCredit: false, promoName: "แลกแต้ม", isMemberCredit: true })
+    ).toBeNull()
+    expect(creditPromoBlockError({ blocksMemberCredit: null, creditUsed: 550 })).toBeNull()
   })
 
-  it("ตัดเครดิตกับโปรอื่นยังทำได้ — บล็อกเฉพาะ Happy Hour", () => {
-    expect(creditHappyHourError({ promoName: "ลด 15%", creditUsed: 80 })).toBeNull()
-    expect(creditHappyHourError({ promoName: "แลกแต้ม", isMemberCredit: true })).toBeNull()
-    expect(creditHappyHourError({ promoName: null, creditUsed: 550 })).toBeNull()
+  it("โปรติดธงแต่จ่ายเงินจริง = ผ่าน (โปรฯ ยังใช้ได้ตามปกติ)", () => {
+    expect(creditPromoBlockError({ ...HH, creditUsed: 0 })).toBeNull()
+    expect(creditPromoBlockError(HH)).toBeNull()
   })
 
   it("ค่าเครดิตที่อ่านไม่ออกไม่นับเป็นการใช้เครดิต", () => {
-    expect(creditHappyHourError({ promoName: "Happy Hours", creditUsed: NaN })).toBeNull()
-    expect(creditHappyHourError({ promoName: "Happy Hours", creditUsed: -5 })).toBeNull()
+    expect(creditPromoBlockError({ ...HH, creditUsed: NaN })).toBeNull()
+    expect(creditPromoBlockError({ ...HH, creditUsed: -5 })).toBeNull()
+  })
+
+  it("ไม่รู้ชื่อโปรฯ ก็ยังบอกพนักงานได้", () => {
+    expect(creditPromoBlockMessage(null)).toContain("โปรโมชั่นนี้")
+    expect(creditPromoBlockMessage("  ")).toContain("โปรโมชั่นนี้")
   })
 })

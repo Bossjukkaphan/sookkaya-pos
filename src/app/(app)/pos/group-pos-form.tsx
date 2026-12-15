@@ -20,8 +20,7 @@ import {
   formatBaht,
 } from "@/lib/constants"
 import {
-  CREDIT_HAPPY_HOUR_ERROR,
-  creditHappyHourError,
+  creditPromoBlockError,
   HAPPY_HOUR_KEY,
   happyHourDiscountBaht,
   promoDiscountBaht,
@@ -47,7 +46,13 @@ type Service = {
   /** ใช้คิดว่าเตียงของแต่ละคนทับเวลากันจริงไหม (ไม่มี = คิด 60 นาทีเหมือนที่อื่น) */
   duration_min: number | null
 }
-type Promotion = { id: string; name: string; discount_pct: number | null }
+type Promotion = {
+  id: string
+  name: string
+  discount_pct: number | null
+  /** โปรนี้ใช้ร่วมกับเครดิตสมาชิกไม่ได้ (ธงในตาราง promotions) */
+  blocks_member_credit: boolean | null
+}
 
 /** ข้อมูลหนึ่งคนในกลุ่ม เตรียมมาจากการ์ดคิวฝั่ง server */
 export type GroupPerson = {
@@ -261,13 +266,18 @@ export function GroupPosForm({
     const svc = services.find((s) => s.id === (patch.serviceId ?? p.serviceId))
     const promo = promotions.find((x) => x.name === (patch.couponPromo ?? p.couponPromo))
     if (!svc || !promo) return patch
+    // โปรที่ห้ามใช้คู่กับเครดิตสมาชิก — บอกตั้งแต่ตอนเลือก ไม่เติมส่วนลดให้
+    const blocked = creditPromoBlockError({
+      blocksMemberCredit: promo.blocks_member_credit,
+      promoName: promo.name,
+      isMemberCredit: fullCredit || creditUse > 0,
+    })
+    if (blocked) {
+      toast.error(blocked)
+      return patch
+    }
     // Happy Hour: เมนูนวด 90 นาที จ่ายราคา 60 — ส่วนลดคือส่วนต่างของสองราคา
     if (promoKey(promo.name) === HAPPY_HOUR_KEY) {
-      // เครดิตสมาชิกใช้ร่วมกับ Happy Hour ไม่ได้ — บอกตั้งแต่ตอนเลือก ไม่เติมส่วนลดให้
-      if (fullCredit || creditUse > 0) {
-        toast.error(CREDIT_HAPPY_HOUR_ERROR)
-        return patch
-      }
       const hh = happyHourDiscountBaht(svc, services)
       if (hh != null) {
         toast.info(`Happy Hour: จ่ายราคา 60 นาที (ลด ${hh} ฿) · ใช้ จ–ศ ก่อน 12:00`)
@@ -311,7 +321,8 @@ export function GroupPosForm({
     // เครดิตสมาชิก + Happy Hour = ลดซ้อน (กติกาเจ้าของร้าน 15/12/2569) — ตรวจรายคนก่อนยิงใบแรก
     // ต้องกันก่อนลูป ไม่งั้นคนแรกบันทึกไปแล้วค่อยพังที่คนที่สอง = บิลครึ่งใบ
     for (const [i, p] of people.entries()) {
-      const err = creditHappyHourError({
+      const err = creditPromoBlockError({
+        blocksMemberCredit: promotions.find((x) => x.name === p.couponPromo)?.blocks_member_credit,
         promoName: p.couponPromo,
         creditUsed: perItemCredit[i],
         isMemberCredit: fullCredit,

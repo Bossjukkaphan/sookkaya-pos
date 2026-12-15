@@ -39,8 +39,7 @@ import {
 } from "@/lib/payment-colors"
 import { formatThaiDate, nowTimeInShopTz, todayInShopTz } from "@/lib/datetime"
 import {
-  CREDIT_HAPPY_HOUR_ERROR,
-  creditHappyHourError,
+  creditPromoBlockError,
   HAPPY_HOUR_KEY,
   happyHourDiscountBaht,
   promoDiscountBaht,
@@ -66,7 +65,13 @@ type Service = {
   /** ใช้คิดว่าบิลนี้ครองเตียงถึงกี่โมง (server ก็ยึดของเมนูเหมือนกัน) */
   duration_min: number | null
 }
-type Promotion = { id: string; name: string; discount_pct: number | null }
+type Promotion = {
+  id: string
+  name: string
+  discount_pct: number | null
+  /** โปรนี้ใช้ร่วมกับเครดิตสมาชิกไม่ได้ (ธงในตาราง promotions) */
+  blocks_member_credit: boolean | null
+}
 type Bed = { id: string; room: string; name: string }
 
 /** รายการเพิ่มเติมในบิลชุด — ลูกค้า/เวลา/วิธีจ่ายใช้ร่วมกับรายการหลัก */
@@ -234,13 +239,19 @@ export function PosForm({
     const svc = services.find((s) => s.id === svcId)
     const promo = promotions.find((p) => p.name === promoName)
     if (!svc || !promo) return null
+    // โปรที่ห้ามใช้คู่กับเครดิตสมาชิก (ธงในตารางโปร ตอนนี้มี Happy Hours ตัวเดียว)
+    // บอกตั้งแต่ตอนเลือกโปร ไม่ต้องรอกดบันทึก — และไม่เติมส่วนลดให้ด้วย
+    const blocked = creditPromoBlockError({
+      blocksMemberCredit: promo.blocks_member_credit,
+      promoName: promo.name,
+      isMemberCredit: creditInUse,
+    })
+    if (blocked) {
+      toast.error(blocked)
+      return null
+    }
     // Happy Hour: เมนูนวด 90 นาที จ่ายราคา 60 — ส่วนลดคือส่วนต่างของสองราคา
     if (promoKey(promo.name) === HAPPY_HOUR_KEY) {
-      // บอกตั้งแต่ตอนเลือกโปร ไม่ต้องรอกดบันทึก — และไม่เติมส่วนลดให้ด้วย
-      if (creditInUse) {
-        toast.error(CREDIT_HAPPY_HOUR_ERROR)
-        return null
-      }
       const hh = happyHourDiscountBaht(svc, services)
       if (hh != null) {
         toast.info(`Happy Hour: จ่ายราคา 60 นาที (ลด ${hh} ฿) · ใช้ จ–ศ ก่อน 12:00`)
@@ -462,7 +473,8 @@ export function PosForm({
     // เครดิตสมาชิกใช้ร่วมกับ Happy Hour ไม่ได้ (กติกาเจ้าของร้าน 15/12/2569)
     // ตรวจรายรายการ เพราะบิลชุดเฉลี่ยเครดิตลงทีละรายการ และแต่ละรายการเลือกโปรเองได้
     for (const [i, item] of [couponPromo, ...extras.map((x) => x.couponPromo)].entries()) {
-      const err = creditHappyHourError({
+      const err = creditPromoBlockError({
+        blocksMemberCredit: promotions.find((p) => p.name === item)?.blocks_member_credit,
         promoName: item,
         creditUsed: perItemCredit[i],
         isMemberCredit,
