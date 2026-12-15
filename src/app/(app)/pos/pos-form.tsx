@@ -39,6 +39,8 @@ import {
 } from "@/lib/payment-colors"
 import { formatThaiDate, nowTimeInShopTz, todayInShopTz } from "@/lib/datetime"
 import {
+  CREDIT_HAPPY_HOUR_ERROR,
+  creditHappyHourError,
   HAPPY_HOUR_KEY,
   happyHourDiscountBaht,
   promoDiscountBaht,
@@ -222,12 +224,23 @@ export function PosForm({
 
   // เลือกโปรที่ตั้ง % หรือ Happy Hour → คืนส่วนลดเป็นบาทเต็ม (null = ไม่ต้องแตะช่อง)
   // ใช้ร่วมกันทั้งรายการหลักและรายการเพิ่มเติม
-  function computedPromoDiscount(promoName: string, svcId: string): string | null {
+  // creditInUse ส่งเข้ามาจากจุดเรียก (ไม่อ่านสเตตเครดิตตรงๆ เพราะประกาศทีหลังในไฟล์นี้
+  // — React Compiler จะเลิก memo ทั้งคอมโพเนนต์ถ้าอ้างถึงค่าที่ยังไม่ประกาศ)
+  function computedPromoDiscount(
+    promoName: string,
+    svcId: string,
+    creditInUse: boolean
+  ): string | null {
     const svc = services.find((s) => s.id === svcId)
     const promo = promotions.find((p) => p.name === promoName)
     if (!svc || !promo) return null
     // Happy Hour: เมนูนวด 90 นาที จ่ายราคา 60 — ส่วนลดคือส่วนต่างของสองราคา
     if (promoKey(promo.name) === HAPPY_HOUR_KEY) {
+      // บอกตั้งแต่ตอนเลือกโปร ไม่ต้องรอกดบันทึก — และไม่เติมส่วนลดให้ด้วย
+      if (creditInUse) {
+        toast.error(CREDIT_HAPPY_HOUR_ERROR)
+        return null
+      }
       const hh = happyHourDiscountBaht(svc, services)
       if (hh != null) {
         toast.info(`Happy Hour: จ่ายราคา 60 นาที (ลด ${hh} ฿) · ใช้ จ–ศ ก่อน 12:00`)
@@ -240,9 +253,9 @@ export function PosForm({
     return null
   }
 
-  function applyPromoDiscount(promoName: string, svcId: string) {
+  function applyPromoDiscount(promoName: string, svcId: string, creditInUse: boolean) {
     if (customPromo) return
-    const d = computedPromoDiscount(promoName, svcId)
+    const d = computedPromoDiscount(promoName, svcId, creditInUse)
     if (d != null) setDiscount(d)
   }
 
@@ -367,6 +380,8 @@ export function PosForm({
   // (guard mcSelectionBlocked เดิมจึงถูกถอดออก · ถ้าวันหน้ามีโค้ด setPaymentMethod(MC) กลับมา
   // ต้องคิดเรื่องเครดิตไม่พอ + ปุ่มค้าง selected ใหม่ด้วย — ดู git log ของบรรทัดนี้)
   const isMemberCredit = canUseCredit && creditUse > 0 && cashDue === 0
+  // บิลนี้แตะเครดิตสมาชิกอยู่ไหม (เต็มบิลหรือแบ่งจ่าย) — ใช้ตัดสินว่าเลือก Happy Hour ได้หรือไม่
+  const creditInUse = isMemberCredit || creditUse > 0
   const effectivePaymentMethod = isMemberCredit ? MEMBER_CREDIT_METHOD : paymentMethod
 
   // เครดิตครอบคลุมทั้งบิล → ไม่มีเงินจริงให้ track เป็นบรรทัดชำระ (เหมือน Gowabi/KOL — server ก็ไม่รับ field payments)
@@ -443,6 +458,20 @@ export function PosForm({
     const nets = [netAmount, ...extras.map((x) => extraNet(x))]
     const perItemCredit = allocateCredit(nets, isMemberCredit ? 0 : creditUse)
     formData.set("credit_requested", String(perItemCredit[0]))
+
+    // เครดิตสมาชิกใช้ร่วมกับ Happy Hour ไม่ได้ (กติกาเจ้าของร้าน 15/12/2569)
+    // ตรวจรายรายการ เพราะบิลชุดเฉลี่ยเครดิตลงทีละรายการ และแต่ละรายการเลือกโปรเองได้
+    for (const [i, item] of [couponPromo, ...extras.map((x) => x.couponPromo)].entries()) {
+      const err = creditHappyHourError({
+        promoName: item,
+        creditUsed: perItemCredit[i],
+        isMemberCredit,
+      })
+      if (err) {
+        toast.error(extras.length > 0 ? `รายการที่ ${i + 1}: ${err}` : err)
+        return
+      }
+    }
 
     // F2: บิลชุด (billId) เพดาน server เป็น Infinity โดยตั้งใจ (ดูคอมเมนต์ mustCollect ใน sale-actions.ts)
     // เพราะแถวแรกยังไม่รู้ยอดรวมของรายการเสริมที่ยังไม่ insert — ฝั่ง client จึงต้องกันเก็บเกินเอง ก่อนยิง network
@@ -586,7 +615,7 @@ export function PosForm({
               const svc = services.find((s) => s.id === id)
               if (svc) setDiscount(String(svc.price))
             } else {
-              applyPromoDiscount(couponPromo, id)
+              applyPromoDiscount(couponPromo, id, creditInUse)
             }
           }}
         />
@@ -1149,7 +1178,7 @@ export function PosForm({
                   return
                 }
                 setCouponPromo(e.target.value)
-                applyPromoDiscount(e.target.value, serviceId)
+                applyPromoDiscount(e.target.value, serviceId, creditInUse)
               }}
               className="h-12 w-full rounded-md border border-input bg-transparent px-3 text-base shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
@@ -1266,7 +1295,7 @@ export function PosForm({
                 services={services}
                 value={x.serviceId}
                 onChange={(id) => {
-                  const d = computedPromoDiscount(x.couponPromo, id)
+                  const d = computedPromoDiscount(x.couponPromo, id, creditInUse)
                   setExtra(i, { serviceId: id, ...(d != null ? { discount: d } : {}) })
                 }}
                 aria-label={`เมนูรายการที่ ${i + 2}`}
@@ -1289,7 +1318,7 @@ export function PosForm({
                 <select
                   value={x.couponPromo}
                   onChange={(e) => {
-                    const d = computedPromoDiscount(e.target.value, x.serviceId)
+                    const d = computedPromoDiscount(e.target.value, x.serviceId, creditInUse)
                     setExtra(i, {
                       couponPromo: e.target.value,
                       ...(d != null ? { discount: d } : {}),
