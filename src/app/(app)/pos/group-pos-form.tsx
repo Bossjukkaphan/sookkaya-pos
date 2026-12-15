@@ -20,6 +20,8 @@ import {
   formatBaht,
 } from "@/lib/constants"
 import {
+  CREDIT_HAPPY_HOUR_ERROR,
+  creditHappyHourError,
   HAPPY_HOUR_KEY,
   happyHourDiscountBaht,
   promoDiscountBaht,
@@ -261,6 +263,11 @@ export function GroupPosForm({
     if (!svc || !promo) return patch
     // Happy Hour: เมนูนวด 90 นาที จ่ายราคา 60 — ส่วนลดคือส่วนต่างของสองราคา
     if (promoKey(promo.name) === HAPPY_HOUR_KEY) {
+      // เครดิตสมาชิกใช้ร่วมกับ Happy Hour ไม่ได้ — บอกตั้งแต่ตอนเลือก ไม่เติมส่วนลดให้
+      if (fullCredit || creditUse > 0) {
+        toast.error(CREDIT_HAPPY_HOUR_ERROR)
+        return patch
+      }
       const hh = happyHourDiscountBaht(svc, services)
       if (hh != null) {
         toast.info(`Happy Hour: จ่ายราคา 60 นาที (ลด ${hh} ฿) · ใช้ จ–ศ ก่อน 12:00`)
@@ -300,6 +307,20 @@ export function GroupPosForm({
     // แบ่งชำระบิลชุด: เฉลี่ยเครดิตลงแต่ละรายการตามสัดส่วน (ที่เดียวกับฟอร์มเดี่ยว)
     // เครดิตเต็มบิล → ช่องทาง Member Credit ตัดเต็มรายแถวเอง ไม่ต้องส่ง allocation
     const perItemCredit = allocateCredit(nets, fullCredit ? 0 : creditUse)
+
+    // เครดิตสมาชิก + Happy Hour = ลดซ้อน (กติกาเจ้าของร้าน 15/12/2569) — ตรวจรายคนก่อนยิงใบแรก
+    // ต้องกันก่อนลูป ไม่งั้นคนแรกบันทึกไปแล้วค่อยพังที่คนที่สอง = บิลครึ่งใบ
+    for (const [i, p] of people.entries()) {
+      const err = creditHappyHourError({
+        promoName: p.couponPromo,
+        creditUsed: perItemCredit[i],
+        isMemberCredit: fullCredit,
+      })
+      if (err) {
+        toast.error(`คนที่ ${i + 1}: ${err}`)
+        return
+      }
+    }
     const receipts: string[] = []
     for (let i = 0; i < people.length; i++) {
       const p = people[i]

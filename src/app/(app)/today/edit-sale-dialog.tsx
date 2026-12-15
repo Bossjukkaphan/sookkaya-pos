@@ -20,7 +20,14 @@ import { CollectDueDialog } from "../collect-due-dialog"
 import { CustomerPicker } from "../pos/customer-picker"
 import { OWNER_SEAT, normalizeSeat, seatOptions } from "@/lib/guest-seat"
 import { computeSaleAmounts } from "@/lib/sale-math"
-import { HAPPY_HOUR_KEY, happyHourDiscountBaht, promoDiscountBaht, promoKey } from "@/lib/promo"
+import {
+  CREDIT_HAPPY_HOUR_ERROR,
+  creditHappyHourError,
+  HAPPY_HOUR_KEY,
+  happyHourDiscountBaht,
+  promoDiscountBaht,
+  promoKey,
+} from "@/lib/promo"
 import { isCreditExpiredOn, isCreditFrozen } from "@/lib/member-credit"
 import { cn } from "@/lib/utils"
 import {
@@ -303,6 +310,11 @@ function EditSaleForm({
     const promo = promotions.find((p) => p.name === promoName)
     if (!svc || !promo) return
     if (promoKey(promo.name) === HAPPY_HOUR_KEY) {
+      // เครดิตสมาชิกใช้ร่วมกับ Happy Hour ไม่ได้ — บอกตั้งแต่ตอนเลือก ไม่เติมส่วนลดให้
+      if (isMemberCredit || creditRequestedValue > 0) {
+        toast.error(CREDIT_HAPPY_HOUR_ERROR)
+        return
+      }
       const hh = happyHourDiscountBaht(svc, services)
       if (hh != null) {
         toast.info(`Happy Hour: จ่ายราคา 60 นาที (ลด ${hh} ฿) · ใช้ จ–ศ ก่อน 12:00`)
@@ -416,6 +428,17 @@ function EditSaleForm({
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
+
+    // เครดิตสมาชิก + Happy Hour = ลดซ้อน เจ้าของร้านสั่งห้าม 15/12/2569 (ด่านจริงอยู่ที่ updateSale)
+    const promoBlock = creditHappyHourError({
+      promoName: couponPromo,
+      creditUsed: creditRequestedValue,
+      isMemberCredit,
+    })
+    if (promoBlock) {
+      toast.error(promoBlock)
+      return
+    }
 
     // ลดราคาบิลที่รับเงินไปแล้ว → เงินที่รับไว้ไม่ลดตามเอง (ระบบไม่รู้ว่าลูกค้าโอนมาเท่าไหร่จริง)
     // ต้องเตือนก่อนบันทึก ไม่งั้นบิลค้างเกินรับเงียบ ๆ แบบ 4 ใบเดือน ต.ค. 2569 ที่ไม่มีใครรู้

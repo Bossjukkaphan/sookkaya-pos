@@ -24,6 +24,7 @@ import {
   type TopupBucket,
 } from "@/lib/topup-credit"
 import { parsePaymentLines, primaryMethod } from "@/lib/payments"
+import { creditHappyHourError } from "@/lib/promo"
 import { pointExpiryDate, pointsForSale } from "@/lib/points"
 import { bedSegments, queueMirrorFromSale, timeToMin } from "@/lib/queue"
 import {
@@ -266,6 +267,15 @@ export async function createSale(formData: FormData): Promise<SaleResult> {
   if (creditRequested > 0 && (paymentMethod === GOWABI_METHOD || paymentMethod === "KOL")) {
     return { ok: false, error: "ช่องทางนี้ใช้ร่วมกับเครดิตสมาชิกไม่ได้" }
   }
+
+  // เครดิตสมาชิก + Happy Hour = ลดซ้อนสองชั้น เจ้าของร้านสั่งห้าม 15/12/2569 (ดู creditHappyHourError)
+  // ด่านนี้คือด่านจริง — จอขายเตือนก่อนก็จริง แต่กดผ่านได้ และยังมี CHECK ในฐานข้อมูลซ้อนอีกชั้น
+  const promoBlock = creditHappyHourError({
+    promoName: String(formData.get("coupon_promo") ?? ""),
+    creditUsed: creditRequested,
+    isMemberCredit: paymentMethod === MEMBER_CREDIT_METHOD,
+  })
+  if (promoBlock) return { ok: false, error: promoBlock }
 
   // วันที่ยอดขาย = วันที่ให้บริการ: บิลที่ผูกคิว (รวมจองล่วงหน้าจากไลน์) ใช้วันของคิว
   // ไม่ใช่วันที่คีย์บิล — ยอดขาย/ค่ามือหมอ/ประกันรายวัน ต้องตกวันเดียวกับที่นวดจริง
@@ -852,6 +862,15 @@ export async function updateSale(
   if (creditRequested > 0 && (paymentMethod === GOWABI_METHOD || paymentMethod === "KOL")) {
     return { ok: false, error: "ช่องทางนี้ใช้ร่วมกับเครดิตสมาชิกไม่ได้" }
   }
+
+  // เครดิตสมาชิก + Happy Hour = ลดซ้อนสองชั้น เจ้าของร้านสั่งห้าม 15/12/2569 (ดู creditHappyHourError)
+  // ด่านนี้คือด่านจริง — จอขายเตือนก่อนก็จริง แต่กดผ่านได้ และยังมี CHECK ในฐานข้อมูลซ้อนอีกชั้น
+  const promoBlock = creditHappyHourError({
+    promoName: String(formData.get("coupon_promo") ?? ""),
+    creditUsed: creditRequested,
+    isMemberCredit: paymentMethod === MEMBER_CREDIT_METHOD,
+  })
+  if (promoBlock) return { ok: false, error: promoBlock }
 
   let memberRatio: number | null = null
   // เครดิตคงเหลือหลังหักบิลนี้ — snapshot ใหม่ตามยอดที่แก้ (null = บิลนี้ไม่เกี่ยวกับเครดิตแล้ว)
