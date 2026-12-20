@@ -2118,6 +2118,20 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
+      v_holiday_comp_balance: {
+        Row: {
+          entitled: number | null
+          name: string | null
+          payout_baht: number | null
+          remaining: number | null
+          role: string | null
+          staff_id: string | null
+          used: number | null
+          year: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       v_hourly_density: {
         Row: {
           hour: number | null
@@ -2585,6 +2599,10 @@ export type Database = {
         Returns: number
       }
       staff_daily_rate: { Args: { p_base: number }; Returns: number }
+      staff_holiday_comp_entitled: {
+        Args: { p_started_on: string; p_year: number }
+        Returns: number
+      }
       staff_month_base_salary: {
         Args: { p_base: number; p_month: string; p_started_on: string }
         Returns: number

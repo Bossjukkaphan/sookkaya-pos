@@ -8,6 +8,14 @@ import { copyPreviousWeek, setShiftPlan } from "./shift-actions"
 import { Button } from "@/components/ui/button"
 
 type Person = { id: string; name: string; role?: string }
+/** ยอดสิทธิ์วันหยุดชดเชยของปีนั้น มาจาก view v_holiday_comp_balance (คิดใน SQL) */
+type CompBalance = {
+  staff_id: string | null
+  entitled: number | null
+  used: number | null
+  remaining: number | null
+  payout_baht: number | null
+}
 type Plan = {
   work_date: string
   therapist_id: string | null
@@ -17,17 +25,33 @@ type Plan = {
 
 const WEEKDAY = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"]
 
-/** วนสถานะเมื่อแตะช่อง: ทำงาน → หยุด → ลา → ทำงาน */
-const NEXT: Record<string, "off" | "leave" | null> = {
+type Plan3 = "off" | "leave" | "holiday_comp"
+
+/**
+ * วนสถานะเมื่อแตะช่อง
+ *   หมอนวด:  ทำงาน → หยุด → ลา → ทำงาน
+ *   พนักงาน: ทำงาน → หยุด → ลา → ชดเชย → ทำงาน
+ *
+ * วันหยุดชดเชยมีเฉพาะพนักงานเงินเดือน — เจ้าของร้านให้หมอนวดเป็น
+ * "สิทธิ์จองวันหยุดก่อนคนอื่น" แทน เพราะหมอได้ค่ามือตามงานที่ทำ
+ */
+const NEXT_THERAPIST: Record<string, Plan3 | null> = {
   work: "off",
   off: "leave",
   leave: null,
+}
+const NEXT_STAFF: Record<string, Plan3 | null> = {
+  work: "off",
+  off: "leave",
+  leave: "holiday_comp",
+  holiday_comp: null,
 }
 
 const CELL: Record<string, { label: string; cls: string }> = {
   work: { label: "", cls: "bg-white hover:bg-slate-50" },
   off: { label: "หยุด", cls: "bg-slate-200 text-slate-600" },
   leave: { label: "ลา", cls: "bg-amber-200 text-amber-800" },
+  holiday_comp: { label: "ชด", cls: "bg-sky-200 font-semibold text-sky-800" },
 }
 
 export function ShiftGrid({
@@ -37,6 +61,7 @@ export function ShiftGrid({
   therapists,
   staff,
   plans,
+  compBalances,
 }: {
   month: string
   daysInMonth: number
@@ -44,6 +69,7 @@ export function ShiftGrid({
   therapists: Person[]
   staff: Person[]
   plans: Plan[]
+  compBalances: CompBalance[]
 }) {
   const router = useRouter()
   const [busyCell, setBusyCell] = useState<string | null>(null)
@@ -62,7 +88,7 @@ export function ShiftGrid({
 
   function tap(person: Person, kind: "therapist" | "staff", date: string) {
     const current = planOf(person.id, date)
-    const next = NEXT[current] ?? null
+    const next = (kind === "staff" ? NEXT_STAFF : NEXT_THERAPIST)[current] ?? null
     const cellKey = `${person.id}|${date}`
     setBusyCell(cellKey)
     startTransition(async () => {
@@ -101,6 +127,21 @@ export function ShiftGrid({
             {offCount > 0 && (
               <span className="ml-1 text-xs font-normal text-slate-400">({offCount} วัน)</span>
             )}
+            {/* สิทธิ์วันหยุดชดเชยรายปี — ใช้ไปแล้วกี่วัน เหลือกี่วัน (เฉพาะพนักงานเงินเดือน) */}
+            {kind === "staff" &&
+              (() => {
+                const b = compBalances.find((x) => x.staff_id === person.id)
+                if (!b || !b.entitled) return null
+                return (
+                  <span
+                    className={`ml-1 block text-[10px] font-normal ${
+                      (b.remaining ?? 0) === 0 ? "text-slate-400" : "text-sky-700"
+                    }`}
+                  >
+                    ชดเชย {b.used ?? 0}/{b.entitled} · เหลือ {b.remaining ?? 0}
+                  </span>
+                )
+              })()}
           </td>
           {days.map((d) => {
             const plan = planOf(person.id, d.date)
@@ -208,7 +249,8 @@ export function ShiftGrid({
         ))}
       </div>
       <p className="text-xs text-slate-400">
-        ช่องว่าง = ทำงานปกติ · เทา = หยุดตามแผน · เหลือง = ลา · กรอบม่วง = วันนี้
+        ช่องว่าง = ทำงานปกติ · เทา = หยุดตามแผน · เหลือง = ลา · ฟ้า &quot;ชด&quot; = วันหยุดชดเชย
+        (เฉพาะพนักงานเงินเดือน · จันทร์-ศุกร์ · ไม่เกิน 2 วัน/เดือน) · กรอบม่วง = วันนี้
       </p>
     </div>
   )

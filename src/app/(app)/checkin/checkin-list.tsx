@@ -53,7 +53,7 @@ export function CheckinList({
   links?: IdentityLink[]
   /** ตัวเลือกตำแหน่ง — มาจากข้อมูลจริงบวกตำแหน่งพื้นฐาน (ดู staffRoleOptions) */
   roles: string[]
-  /** แผนวันหยุดของวันนี้จากหน้า /shifts — "off" | "leave" ต่อคน */
+  /** แผนวันหยุดของวันนี้จากหน้า /shifts — "off" | "leave" | "holiday_comp" ต่อคน */
   planOf?: Record<string, string>
   /** วันนี้ตามเวลาไทย — ใช้ตัดสินว่าแจ้ง OT ของวันที่เปิดอยู่ได้ไหม */
   today: string
@@ -185,7 +185,9 @@ export function CheckinList({
                   : plan
                     ? plan === "leave"
                       ? "🏖️ ลา (ตามแผน)"
-                      : "😴 หยุดตามแผน"
+                      : plan === "holiday_comp"
+                        ? "🎌 วันหยุดชดเชย (ตามแผน)"
+                        : "😴 หยุดตามแผน"
                     : person.is_part_time
                       ? "เรียกเมื่อต้องการ"
                       : "ยังไม่เช็คอิน"}

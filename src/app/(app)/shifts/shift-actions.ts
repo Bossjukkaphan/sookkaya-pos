@@ -25,12 +25,15 @@ function refresh() {
 export async function setShiftPlan(
   workDate: string,
   person: { therapistId?: string; staffId?: string },
-  plan: "off" | "leave" | null
+  plan: "off" | "leave" | "holiday_comp" | null
 ): Promise<Result> {
   if (!DATE_RE.test(workDate)) return { ok: false, error: "วันที่ไม่ถูกต้อง" }
   const hasTherapist = Boolean(person.therapistId)
   if (hasTherapist === Boolean(person.staffId)) {
     return { ok: false, error: "ระบุคนไม่ถูกต้อง" }
+  }
+  if (plan === "holiday_comp" && hasTherapist) {
+    return { ok: false, error: "วันหยุดชดเชยมีเฉพาะพนักงานเงินเดือน (หมอนวดได้สิทธิ์จองวันหยุดก่อนแทน)" }
   }
   const me = await requireManager()
   if (!me) return { ok: false, error: "เฉพาะผู้จัดการ/แอดมินเท่านั้น" }
@@ -89,6 +92,9 @@ export async function copyPreviousWeek(weekStart: string): Promise<Result> {
 
   // unique index กันซ้ำต่อคนต่อวันอยู่แล้ว — แถวที่ชน (ช่องที่จัดไว้แล้ว) ข้ามไปเงียบๆ
   for (const p of prevPlans) {
+    // วันหยุดชดเชยเป็นสิทธิ์รายปีที่พนักงานเลือกเอง ไม่ใช่แพตเทิร์นรายสัปดาห์
+    // ลอกต่อไปเรื่อย ๆ จะกินสิทธิ์เขาหมดโดยไม่มีใครตั้งใจ
+    if (p.plan === "holiday_comp") continue
     await supabase.from("shift_plans").insert({
       work_date: shift(p.work_date, 7),
       therapist_id: p.therapist_id,

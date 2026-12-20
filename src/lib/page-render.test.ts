@@ -57,6 +57,14 @@ const DATA: Record<string, unknown[]> = {
     { work_date: "2026-12-01", staff_id: BOOM_S, therapist_id: null, plan: "off" },
     { work_date: "2026-12-02", staff_id: KEE, therapist_id: null, plan: "off" },
     { work_date: "2026-12-02", staff_id: null, therapist_id: PAT_T, plan: "leave" },
+    // ม.ค. 2570 — วันหยุดชดเชยสองใบของกี้ (เพดานเดือนละ 2)
+    { work_date: "2027-01-13", staff_id: KEE, therapist_id: null, plan: "holiday_comp" },
+    { work_date: "2027-01-20", staff_id: KEE, therapist_id: null, plan: "holiday_comp" },
+  ],
+  v_holiday_comp_balance: [
+    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, entitled: 13, used: 2, remaining: 11, payout_baht: 5863 },
+    { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, entitled: 13, used: 0, remaining: 13, payout_baht: 6500 },
+    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, entitled: 13, used: 0, remaining: 13, payout_baht: 5200 },
   ],
   v_overtime: [
     { id: "ot-1", work_date: "2026-12-01", staff_id: KEE, staff_name: "กี้ รีเซฟชั่น", status: "approved", amount: 100, requested_by: null, note: null, decided_by: null },
@@ -167,6 +175,10 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NOT_FOUND")
   },
+  // หน้า /shifts มีตารางที่เป็น client component และเรียก useRouter ตอนเรนเดอร์
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/",
 }))
 
 async function renderPage(
@@ -180,6 +192,10 @@ async function renderPage(
 
 const attendancePage = (month?: string) =>
   renderPage(import("../app/(app)/attendance/page"), {
+    searchParams: Promise.resolve(month ? { month } : {}),
+  })
+const shiftsPage = (month?: string) =>
+  renderPage(import("../app/(app)/shifts/page"), {
     searchParams: Promise.resolve(month ? { month } : {}),
   })
 const teamPage = (from?: string, to?: string) =>
@@ -251,6 +267,40 @@ describe("หน้าตารางเข้างาน /attendance", () => {
   it("บัญชีพนักงานทั่วไปเข้าไม่ได้", async () => {
     role = "staff"
     await expect(attendancePage("2026-12")).rejects.toThrow("REDIRECT /")
+  })
+})
+
+describe("หน้าจัดวันหยุด /shifts", () => {
+  it("เรนเดอร์ได้ และโชว์ทั้งหมอและพนักงาน", async () => {
+    const html = await shiftsPage("2026-12")
+    expect(html).toContain("จัดวันหยุดล่วงหน้า")
+    expect(html).toContain("กี้ รีเซฟชั่น")
+    expect(html).toContain("ป้าลำดวน")
+    expect(html).toContain("โจโจ้")
+  })
+
+  it("ปี 2569 ยังไม่มีสิทธิ์วันหยุดชดเชย — ต้องไม่โชว์การ์ดสรุป", async () => {
+    const html = await shiftsPage("2026-12")
+    expect(html).not.toContain("สิทธิ์วันหยุดชดเชยวันหยุดประเพณี")
+  })
+
+  it("ปี 2570 โชว์ยอดคงเหลือรายคน และยอดที่ต้องกันไว้จ่ายคืน", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("สิทธิ์วันหยุดชดเชยวันหยุดประเพณี ปี 2570")
+    // ยอดรายคนข้างชื่อ: ใช้ไป 2 จาก 13 เหลือ 11
+    expect(html).toContain("เหลือ 11")
+    // รวมที่ต้องกันไว้ = 5,863 + 6,500 + 5,200
+    expect(html).toContain("17,563")
+  })
+
+  it("วันหยุดชดเชยที่บันทึกไว้ขึ้นช่อง &quot;ชด&quot; ในตาราง", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain(">ชด<")
+  })
+
+  it("บัญชีพนักงานทั่วไปเข้าไม่ได้", async () => {
+    role = "staff"
+    await expect(shiftsPage("2026-12")).rejects.toThrow("REDIRECT /")
   })
 })
 

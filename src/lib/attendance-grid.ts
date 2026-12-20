@@ -23,6 +23,8 @@ export type CellStatus =
   | "off"
   /** ลาตามแผน */
   | "leave"
+  /** วันหยุดชดเชยวันหยุดประเพณี — สิทธิ์ที่เก็บไว้จากวันนักขัตฤกษ์ที่ร้านเปิด */
+  | "holiday_comp"
   /** ร้านเปิด อยู่ในช่วงที่ยังทำงานอยู่ แต่ไม่มาและไม่ได้วางแผนหยุด */
   | "absent"
   /** ร้านไม่เปิดวันนั้น (ไม่มีบิลเลย) */
@@ -63,6 +65,8 @@ export type GridRow = {
   daysAsTherapist: number
   daysOt: number
   daysOff: number
+  /** เฉพาะวันหยุดชดเชย (ส่วนย่อยของ daysOff) — เอาไว้กระทบกับสิทธิ์ 13 วัน */
+  daysHolidayComp: number
   daysAbsent: number
 }
 
@@ -142,6 +146,7 @@ export function buildAttendanceGrid({
       else {
         const plan = planOf.get(d.date)
         if (plan === "leave") status = "leave"
+        else if (plan === "holiday_comp") status = "holiday_comp"
         else if (plan === "off") status = "off"
         else if (!open.has(d.date)) status = "closed"
         else if (absent.has(d.date)) status = "absent"
@@ -159,7 +164,10 @@ export function buildAttendanceGrid({
       daysWorked: cells.filter((c) => c.status === "worked" || c.status === "therapist").length,
       daysAsTherapist: cells.filter((c) => c.status === "therapist").length,
       daysOt: cells.filter((c) => c.ot === "approved").length,
-      daysOff: cells.filter((c) => c.status === "off" || c.status === "leave").length,
+      daysOff: cells.filter(
+        (c) => c.status === "off" || c.status === "leave" || c.status === "holiday_comp"
+      ).length,
+      daysHolidayComp: cells.filter((c) => c.status === "holiday_comp").length,
       daysAbsent: cells.filter((c) => c.status === "absent").length,
     }
   })
