@@ -38,7 +38,7 @@ export default async function ShiftsPage({
   const to = `${month}-${String(daysInMonth).padStart(2, "0")}`
 
   const supabase = await createClient()
-  const [{ data: therapists }, { data: staff }, { data: plans }, { data: compBalances }] =
+  const [{ data: therapists }, { data: staff }, { data: plans }, { data: balances }] =
     await Promise.all([
       supabase.from("therapists").select("id, name").eq("status", "active").order("name"),
     supabase
@@ -54,10 +54,12 @@ export default async function ShiftsPage({
       .select("work_date, therapist_id, staff_id, plan")
       .gte("work_date", from)
       .lte("work_date", to),
-    // สิทธิ์วันหยุดชดเชยของ "ปี" ที่กำลังดู — ปีก่อน 2570 ไม่มีสิทธิ์ view จะคืนแถวว่าง
+    // สิทธิ์การลาของ "ปี" ที่กำลังดู — ปีก่อน 2570 ไม่มีสิทธิ์ view จะคืนแถวว่าง
     supabase
-      .from("v_holiday_comp_balance")
-      .select("staff_id, name, entitled, used, remaining, payout_baht")
+      .from("v_leave_balance")
+      .select(
+        "staff_id, name, comp_entitled, comp_used, comp_remaining, vac_entitled, vac_used, vac_remaining, personal_paid_days, personal_used, personal_unpaid_days, sick_used, comp_payout_baht, vac_payout_baht"
+      )
       .eq("year", y),
   ])
 
@@ -99,56 +101,76 @@ export default async function ShiftsPage({
         therapists={therapists ?? []}
         staff={staff ?? []}
         plans={plans ?? []}
-        compBalances={compBalances ?? []}
+        balances={balances ?? []}
       />
 
-      {/* สรุปสิทธิ์วันหยุดชดเชยทั้งปี — ตัวเลขที่เจ้าของร้านต้องใช้ตอนปิดปี */}
-      {(compBalances?.length ?? 0) > 0 && (
-        <div className="rounded-lg border bg-white p-3">
-          <h2 className="text-sm font-semibold">
-            สิทธิ์วันหยุดชดเชยวันหยุดประเพณี ปี {y + 543}
-          </h2>
+      {/* สรุปสิทธิ์การลาทั้งปี — ตัวเลขที่เจ้าของร้านต้องใช้ตอนปิดปีและตอนมีคนลาออก */}
+      {(balances?.length ?? 0) > 0 && (
+        <div className="overflow-x-auto rounded-lg border bg-white p-3">
+          <h2 className="text-sm font-semibold">สิทธิ์การลา ปี {y + 543}</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            ร้านเปิดทุกวันรวมวันนักขัตฤกษ์ พนักงานจึงเก็บสิทธิ์ไปหยุดวันอื่นแทน · ใช้ไม่หมดภายในปี
-            ร้านจ่ายเป็นเงินแทนตอนสิ้นปี
+            ใช้กับพนักงานเงินเดือนเท่านั้น · วันหยุดชดเชยใช้ไม่หมด ร้านจ่ายเป็นเงินตอนสิ้นปี ·
+            พักร้อนใช้ไม่หมด จ่ายคืนตอนลาออก
           </p>
-          <table className="mt-2 w-full text-sm">
+          <table className="mt-2 w-full min-w-150 text-sm">
             <thead>
               <tr className="text-xs text-slate-500">
                 <th className="py-1 text-left font-normal">พนักงาน</th>
-                <th className="py-1 text-right font-normal">สิทธิ์</th>
-                <th className="py-1 text-right font-normal">ใช้ไป</th>
-                <th className="py-1 text-right font-normal">เหลือ</th>
-                <th className="py-1 text-right font-normal">ถ้าไม่ใช้ ต้องจ่ายคืน</th>
+                <th className="py-1 text-right font-normal">ชดเชย</th>
+                <th className="py-1 text-right font-normal">พักร้อน</th>
+                <th className="py-1 text-right font-normal">ลากิจ</th>
+                <th className="py-1 text-right font-normal">ลาป่วย</th>
+                <th className="py-1 text-right font-normal">จ่ายคืนสิ้นปี</th>
+                <th className="py-1 text-right font-normal">ค้างถ้าลาออก</th>
               </tr>
             </thead>
             <tbody>
-              {compBalances!.map((b) => (
+              {balances!.map((b) => (
                 <tr key={b.staff_id} className="border-t">
-                  <td className="py-1">{b.name}</td>
-                  <td className="py-1 text-right">{b.entitled}</td>
-                  <td className="py-1 text-right">{b.used}</td>
-                  <td className="py-1 text-right font-medium">{b.remaining}</td>
+                  <td className="py-1 whitespace-nowrap">{b.name}</td>
+                  <td className="py-1 text-right">
+                    {b.comp_used}/{b.comp_entitled}
+                  </td>
+                  <td className="py-1 text-right">
+                    {(b.vac_entitled ?? 0) > 0 ? `${b.vac_used}/${b.vac_entitled}` : "ยังไม่ครบ 1 ปี"}
+                  </td>
+                  <td
+                    className={`py-1 text-right ${
+                      (b.personal_unpaid_days ?? 0) > 0 ? "font-medium text-red-600" : ""
+                    }`}
+                  >
+                    {b.personal_used}/{b.personal_paid_days}
+                    {(b.personal_unpaid_days ?? 0) > 0 && ` +${b.personal_unpaid_days}`}
+                  </td>
+                  <td className="py-1 text-right text-slate-600">{b.sick_used}</td>
+                  <td className="py-1 text-right">
+                    {formatBaht(Number(b.comp_payout_baht ?? 0))} ฿
+                  </td>
                   <td className="py-1 text-right text-slate-600">
-                    {formatBaht(Number(b.payout_baht ?? 0))} ฿
+                    {formatBaht(Number(b.vac_payout_baht ?? 0))} ฿
                   </td>
                 </tr>
               ))}
               <tr className="border-t-2 font-semibold">
-                <td className="py-1" colSpan={4}>
+                <td className="py-1" colSpan={5}>
                   รวมที่ต้องกันไว้
                 </td>
                 <td className="py-1 text-right">
-                  {formatBaht(
-                    compBalances!.reduce((sum, b) => sum + Number(b.payout_baht ?? 0), 0)
-                  )}{" "}
-                  ฿
+                  {formatBaht(balances!.reduce((n, b) => n + Number(b.comp_payout_baht ?? 0), 0))} ฿
+                </td>
+                <td className="py-1 text-right">
+                  {formatBaht(balances!.reduce((n, b) => n + Number(b.vac_payout_baht ?? 0), 0))} ฿
                 </td>
               </tr>
             </tbody>
           </table>
+          <p className="mt-2 text-xs text-slate-400">
+            ลากิจ: 3 วันแรกของปีได้ค่าจ้าง เลขที่ขึ้นสีแดงคือส่วนที่เกินและไม่ได้ค่าจ้าง ·
+            ลาป่วยได้ค่าจ้างไม่เกิน 30 วันทำงาน/ปี
+          </p>
         </div>
       )}
+
     </div>
   )
 }

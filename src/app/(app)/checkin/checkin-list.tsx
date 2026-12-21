@@ -14,6 +14,16 @@ import { lockedReason, type IdentityLink } from "@/lib/staff-month"
 import { canFileOvertime, otStatusLabel } from "@/lib/overtime"
 import { formatBaht } from "@/lib/constants"
 
+/** ป้ายของแผนวันหยุดแต่ละประเภท — ชุดเดียวกับหน้า /shifts */
+const PLAN_LABEL: Record<string, string> = {
+  off: "😴 หยุดตามแผน",
+  leave: "🏖️ ลา (ตามแผน)",
+  holiday_comp: "🎌 วันหยุดชดเชย (ตามแผน)",
+  personal: "📋 ลากิจ (ตามแผน)",
+  sick: "🤒 ลาป่วย (ตามแผน)",
+  vacation: "🌴 ลาพักร้อน (ตามแผน)",
+}
+
 type Person = { id: string; name: string; role?: string; is_part_time?: boolean }
 /** ใบ OT ของวันนั้น — amount คิดมาจาก view v_overtime แล้ว ห้ามคูณซ้ำที่นี่ */
 type OvertimeDay = { id: string; staffId: string; status: string; amount: number }
@@ -53,7 +63,7 @@ export function CheckinList({
   links?: IdentityLink[]
   /** ตัวเลือกตำแหน่ง — มาจากข้อมูลจริงบวกตำแหน่งพื้นฐาน (ดู staffRoleOptions) */
   roles: string[]
-  /** แผนวันหยุดของวันนี้จากหน้า /shifts — "off" | "leave" | "holiday_comp" ต่อคน */
+  /** แผนวันหยุดของวันนี้จากหน้า /shifts — ค่าใดค่าหนึ่งใน PLAN_LABEL ต่อคน */
   planOf?: Record<string, string>
   /** วันนี้ตามเวลาไทย — ใช้ตัดสินว่าแจ้ง OT ของวันที่เปิดอยู่ได้ไหม */
   today: string
@@ -183,11 +193,7 @@ export function CheckinList({
                 : locked
                   ? `🔒 ${locked}`
                   : plan
-                    ? plan === "leave"
-                      ? "🏖️ ลา (ตามแผน)"
-                      : plan === "holiday_comp"
-                        ? "🎌 วันหยุดชดเชย (ตามแผน)"
-                        : "😴 หยุดตามแผน"
+                    ? (PLAN_LABEL[plan] ?? "😴 หยุดตามแผน")
                     : person.is_part_time
                       ? "เรียกเมื่อต้องการ"
                       : "ยังไม่เช็คอิน"}

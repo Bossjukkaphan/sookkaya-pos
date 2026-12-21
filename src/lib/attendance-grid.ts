@@ -25,6 +25,12 @@ export type CellStatus =
   | "leave"
   /** วันหยุดชดเชยวันหยุดประเพณี — สิทธิ์ที่เก็บไว้จากวันนักขัตฤกษ์ที่ร้านเปิด */
   | "holiday_comp"
+  /** ลากิจ — 3 วันแรกของปีได้ค่าจ้าง เกินนั้นลาได้แต่ไม่ได้ค่าจ้าง */
+  | "personal"
+  /** ลาป่วย — ไม่มีเพดานวันลา ได้ค่าจ้างไม่เกิน 30 วันทำงาน/ปี */
+  | "sick"
+  /** ลาพักร้อน — 6 วัน/ปี เมื่อทำงานครบ 1 ปี */
+  | "vacation"
   /** ร้านเปิด อยู่ในช่วงที่ยังทำงานอยู่ แต่ไม่มาและไม่ได้วางแผนหยุด */
   | "absent"
   /** ร้านไม่เปิดวันนั้น (ไม่มีบิลเลย) */
@@ -33,6 +39,16 @@ export type CellStatus =
   | "future"
   /** ร้านเปิดแต่ไม่มีข้อมูลของคนนี้ (ยังไม่เริ่มงาน / ลาออกไปแล้ว) */
   | "none"
+
+/** สถานะที่แปลว่า "ไม่มา แต่วางแผนไว้แล้ว" — ไม่ใช่ขาดงาน */
+const PLANNED_OFF = new Set<CellStatus>([
+  "off",
+  "leave",
+  "holiday_comp",
+  "personal",
+  "sick",
+  "vacation",
+])
 
 export type OtMark = "none" | "pending" | "approved"
 
@@ -147,6 +163,9 @@ export function buildAttendanceGrid({
         const plan = planOf.get(d.date)
         if (plan === "leave") status = "leave"
         else if (plan === "holiday_comp") status = "holiday_comp"
+        else if (plan === "personal") status = "personal"
+        else if (plan === "sick") status = "sick"
+        else if (plan === "vacation") status = "vacation"
         else if (plan === "off") status = "off"
         else if (!open.has(d.date)) status = "closed"
         else if (absent.has(d.date)) status = "absent"
@@ -164,9 +183,7 @@ export function buildAttendanceGrid({
       daysWorked: cells.filter((c) => c.status === "worked" || c.status === "therapist").length,
       daysAsTherapist: cells.filter((c) => c.status === "therapist").length,
       daysOt: cells.filter((c) => c.ot === "approved").length,
-      daysOff: cells.filter(
-        (c) => c.status === "off" || c.status === "leave" || c.status === "holiday_comp"
-      ).length,
+      daysOff: cells.filter((c) => PLANNED_OFF.has(c.status)).length,
       daysHolidayComp: cells.filter((c) => c.status === "holiday_comp").length,
       daysAbsent: cells.filter((c) => c.status === "absent").length,
     }

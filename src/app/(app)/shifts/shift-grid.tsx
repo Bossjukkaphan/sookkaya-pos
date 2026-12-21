@@ -8,13 +8,22 @@ import { copyPreviousWeek, setShiftPlan } from "./shift-actions"
 import { Button } from "@/components/ui/button"
 
 type Person = { id: string; name: string; role?: string }
-/** ยอดสิทธิ์วันหยุดชดเชยของปีนั้น มาจาก view v_holiday_comp_balance (คิดใน SQL) */
-type CompBalance = {
+/** ยอดสิทธิ์การลาของปีนั้น มาจาก view v_leave_balance (คิดใน SQL ทั้งหมด) */
+type LeaveBalance = {
   staff_id: string | null
-  entitled: number | null
-  used: number | null
-  remaining: number | null
-  payout_baht: number | null
+  name: string | null
+  comp_entitled: number | null
+  comp_used: number | null
+  comp_remaining: number | null
+  vac_entitled: number | null
+  vac_used: number | null
+  vac_remaining: number | null
+  personal_paid_days: number | null
+  personal_used: number | null
+  personal_unpaid_days: number | null
+  sick_used: number | null
+  comp_payout_baht: number | null
+  vac_payout_baht: number | null
 }
 type Plan = {
   work_date: string
@@ -25,7 +34,7 @@ type Plan = {
 
 const WEEKDAY = ["อา", "จ", "อ", "พ", "พฤ", "ศ", "ส"]
 
-type Plan3 = "off" | "leave" | "holiday_comp"
+import type { PlanKind } from "./shift-actions"
 
 /**
  * วนสถานะเมื่อแตะช่อง
@@ -35,23 +44,32 @@ type Plan3 = "off" | "leave" | "holiday_comp"
  * วันหยุดชดเชยมีเฉพาะพนักงานเงินเดือน — เจ้าของร้านให้หมอนวดเป็น
  * "สิทธิ์จองวันหยุดก่อนคนอื่น" แทน เพราะหมอได้ค่ามือตามงานที่ทำ
  */
-const NEXT_THERAPIST: Record<string, Plan3 | null> = {
+const NEXT_THERAPIST: Record<string, PlanKind | null> = {
   work: "off",
   off: "leave",
   leave: null,
 }
-const NEXT_STAFF: Record<string, Plan3 | null> = {
+// เรียงตามความถี่ที่ใช้จริง: หยุดประจำสัปดาห์บ่อยสุด แล้วชดเชย 13 วัน/ปี
+// ลากิจ 3 · ป่วยนาน ๆ ครั้ง · พักร้อน 6 — ของที่ใช้น้อยอยู่ท้าย กดไกลหน่อยได้
+const NEXT_STAFF: Record<string, PlanKind | null> = {
   work: "off",
-  off: "leave",
-  leave: "holiday_comp",
-  holiday_comp: null,
+  off: "holiday_comp",
+  holiday_comp: "personal",
+  personal: "sick",
+  sick: "vacation",
+  vacation: null,
+  // ของเก่าที่บันทึกไว้ก่อนแยกประเภท — แตะหนึ่งทีกลับเป็นทำงานปกติ แล้วค่อยเลือกใหม่
+  leave: null,
 }
 
 const CELL: Record<string, { label: string; cls: string }> = {
   work: { label: "", cls: "bg-white hover:bg-slate-50" },
   off: { label: "หยุด", cls: "bg-slate-200 text-slate-600" },
-  leave: { label: "ลา", cls: "bg-amber-200 text-amber-800" },
+  leave: { label: "ลา", cls: "bg-amber-100 text-amber-700" },
   holiday_comp: { label: "ชด", cls: "bg-sky-200 font-semibold text-sky-800" },
+  personal: { label: "กิจ", cls: "bg-amber-300 font-semibold text-amber-900" },
+  sick: { label: "ป่วย", cls: "bg-rose-200 font-semibold text-rose-800" },
+  vacation: { label: "พัก", cls: "bg-violet-200 font-semibold text-violet-800" },
 }
 
 export function ShiftGrid({
@@ -61,7 +79,7 @@ export function ShiftGrid({
   therapists,
   staff,
   plans,
-  compBalances,
+  balances,
 }: {
   month: string
   daysInMonth: number
@@ -69,7 +87,7 @@ export function ShiftGrid({
   therapists: Person[]
   staff: Person[]
   plans: Plan[]
-  compBalances: CompBalance[]
+  balances: LeaveBalance[]
 }) {
   const router = useRouter()
   const [busyCell, setBusyCell] = useState<string | null>(null)
@@ -127,18 +145,33 @@ export function ShiftGrid({
             {offCount > 0 && (
               <span className="ml-1 text-xs font-normal text-slate-400">({offCount} วัน)</span>
             )}
-            {/* สิทธิ์วันหยุดชดเชยรายปี — ใช้ไปแล้วกี่วัน เหลือกี่วัน (เฉพาะพนักงานเงินเดือน) */}
+            {/* ยอดสิทธิ์รายปีของคนนั้น — เฉพาะพนักงานเงินเดือน */}
             {kind === "staff" &&
               (() => {
-                const b = compBalances.find((x) => x.staff_id === person.id)
-                if (!b || !b.entitled) return null
+                const b = balances.find((x) => x.staff_id === person.id)
+                if (!b) return null
                 return (
-                  <span
-                    className={`ml-1 block text-[10px] font-normal ${
-                      (b.remaining ?? 0) === 0 ? "text-slate-400" : "text-sky-700"
-                    }`}
-                  >
-                    ชดเชย {b.used ?? 0}/{b.entitled} · เหลือ {b.remaining ?? 0}
+                  <span className="ml-1 block text-[10px] font-normal leading-tight">
+                    {(b.comp_entitled ?? 0) > 0 && (
+                      <span className={(b.comp_remaining ?? 0) === 0 ? "text-slate-400" : "text-sky-700"}>
+                        ชด {b.comp_used ?? 0}/{b.comp_entitled}
+                      </span>
+                    )}
+                    {(b.vac_entitled ?? 0) > 0 && (
+                      <span className={(b.vac_remaining ?? 0) === 0 ? "text-slate-400" : "text-violet-700"}>
+                        {" "}
+                        · พัก {b.vac_used ?? 0}/{b.vac_entitled}
+                      </span>
+                    )}
+                    <span
+                      className={
+                        (b.personal_unpaid_days ?? 0) > 0 ? "text-red-600" : "text-amber-700"
+                      }
+                    >
+                      {" "}
+                      · กิจ {b.personal_used ?? 0}/{b.personal_paid_days}
+                      {(b.personal_unpaid_days ?? 0) > 0 && " (เกินไม่ได้ค่าจ้าง)"}
+                    </span>
                   </span>
                 )
               })()}
@@ -249,8 +282,10 @@ export function ShiftGrid({
         ))}
       </div>
       <p className="text-xs text-slate-400">
-        ช่องว่าง = ทำงานปกติ · เทา = หยุดตามแผน · เหลือง = ลา · ฟ้า &quot;ชด&quot; = วันหยุดชดเชย
-        (เฉพาะพนักงานเงินเดือน · จันทร์-ศุกร์ · ไม่เกิน 2 วัน/เดือน) · กรอบม่วง = วันนี้
+        ช่องว่าง = ทำงานปกติ · เทา &quot;หยุด&quot; = หยุดประจำสัปดาห์ · ฟ้า &quot;ชด&quot; = วันหยุดชดเชย ·
+        ส้ม &quot;กิจ&quot; = ลากิจ · ชมพู &quot;ป่วย&quot; = ลาป่วย · ม่วง &quot;พัก&quot; = ลาพักร้อน · กรอบม่วง = วันนี้
+        <br />
+        ชดเชยกับลากิจรวมกันไม่เกิน 2 วัน/เดือน · ลาป่วยไม่มีเพดาน · หมอนวดมีแค่หยุดกับลา
       </p>
     </div>
   )

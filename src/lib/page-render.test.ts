@@ -57,14 +57,18 @@ const DATA: Record<string, unknown[]> = {
     { work_date: "2026-12-01", staff_id: BOOM_S, therapist_id: null, plan: "off" },
     { work_date: "2026-12-02", staff_id: KEE, therapist_id: null, plan: "off" },
     { work_date: "2026-12-02", staff_id: null, therapist_id: PAT_T, plan: "leave" },
-    // ม.ค. 2570 — วันหยุดชดเชยสองใบของกี้ (เพดานเดือนละ 2)
+    // ม.ค. 2570 — ครบทุกประเภทเพื่อให้ตารางเรนเดอร์ทุกสี
     { work_date: "2027-01-13", staff_id: KEE, therapist_id: null, plan: "holiday_comp" },
     { work_date: "2027-01-20", staff_id: KEE, therapist_id: null, plan: "holiday_comp" },
+    { work_date: "2027-01-06", staff_id: BOOM_S, therapist_id: null, plan: "personal" },
+    { work_date: "2027-01-07", staff_id: BOOM_S, therapist_id: null, plan: "sick" },
+    { work_date: "2027-01-08", staff_id: LAM, therapist_id: null, plan: "vacation" },
   ],
-  v_holiday_comp_balance: [
-    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, entitled: 13, used: 2, remaining: 11, payout_baht: 5863 },
-    { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, entitled: 13, used: 0, remaining: 13, payout_baht: 6500 },
-    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, entitled: 13, used: 0, remaining: 13, payout_baht: 5200 },
+  v_leave_balance: [
+    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, comp_entitled: 13, comp_used: 2, comp_remaining: 11, vac_entitled: 6, vac_used: 0, vac_remaining: 6, personal_paid_days: 3, personal_used: 4, personal_unpaid_days: 1, sick_used: 2, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5863, vac_payout_baht: 3198 },
+    { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 6, vac_used: 0, vac_remaining: 6, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 6500, vac_payout_baht: 3000 },
+    // ป้าลำดวนเริ่ม 12 พ.ย. 69 — ปี 2570 ยังทำงานไม่ครบ 1 ปีตอนต้นปี สิทธิ์พักร้อนจึงเป็น 0
+    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5200, vac_payout_baht: 0 },
   ],
   v_overtime: [
     { id: "ot-1", work_date: "2026-12-01", staff_id: KEE, staff_name: "กี้ รีเซฟชั่น", status: "approved", amount: 100, requested_by: null, note: null, decided_by: null },
@@ -279,23 +283,40 @@ describe("หน้าจัดวันหยุด /shifts", () => {
     expect(html).toContain("โจโจ้")
   })
 
-  it("ปี 2569 ยังไม่มีสิทธิ์วันหยุดชดเชย — ต้องไม่โชว์การ์ดสรุป", async () => {
+  it("ปี 2569 ยังไม่มีสิทธิ์ — ต้องไม่โชว์การ์ดสรุป", async () => {
     const html = await shiftsPage("2026-12")
-    expect(html).not.toContain("สิทธิ์วันหยุดชดเชยวันหยุดประเพณี")
+    expect(html).not.toContain("สิทธิ์การลา ปี")
   })
 
-  it("ปี 2570 โชว์ยอดคงเหลือรายคน และยอดที่ต้องกันไว้จ่ายคืน", async () => {
+  it("ปี 2570 โชว์ยอดคงเหลือทุกสิทธิ์ และยอดที่ต้องกันไว้จ่ายคืน", async () => {
     const html = await shiftsPage("2027-01")
-    expect(html).toContain("สิทธิ์วันหยุดชดเชยวันหยุดประเพณี ปี 2570")
-    // ยอดรายคนข้างชื่อ: ใช้ไป 2 จาก 13 เหลือ 11
-    expect(html).toContain("เหลือ 11")
-    // รวมที่ต้องกันไว้ = 5,863 + 6,500 + 5,200
+    expect(html).toContain("สิทธิ์การลา ปี 2570")
+    // ชดเชยรายคนข้างชื่อ: ใช้ไป 2 จาก 13
+    expect(html).toContain("ชด 2/13")
+    // รวมจ่ายคืนสิ้นปี = 5,863 + 6,500 + 5,200
     expect(html).toContain("17,563")
+    // ค้างถ้าลาออก (พักร้อน) = 3,198 + 3,000 + 0
+    expect(html).toContain("6,198")
   })
 
-  it("วันหยุดชดเชยที่บันทึกไว้ขึ้นช่อง &quot;ชด&quot; ในตาราง", async () => {
+  it("คนที่ยังทำงานไม่ครบ 1 ปี ต้องขึ้นว่ายังไม่มีสิทธิ์พักร้อน ไม่ใช่เลข 0", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("ยังไม่ครบ 1 ปี")
+  })
+
+  it("ลากิจที่เกิน 3 วัน ต้องโชว์ส่วนที่ไม่ได้ค่าจ้างให้เห็น", async () => {
+    const html = await shiftsPage("2027-01")
+    // กี้ใช้ลากิจ 4 วัน = ได้ค่าจ้าง 3 เกินมา 1
+    expect(html).toContain("4/3")
+    expect(html).toContain("เกินไม่ได้ค่าจ้าง")
+  })
+
+  it("แผนทุกประเภทขึ้นช่องของตัวเองในตาราง", async () => {
     const html = await shiftsPage("2027-01")
     expect(html).toContain(">ชด<")
+    expect(html).toContain(">กิจ<")
+    expect(html).toContain(">ป่วย<")
+    expect(html).toContain(">พัก<")
   })
 
   it("บัญชีพนักงานทั่วไปเข้าไม่ได้", async () => {

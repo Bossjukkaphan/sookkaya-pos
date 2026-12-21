@@ -2118,26 +2118,36 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
-      v_holiday_comp_balance: {
-        Row: {
-          entitled: number | null
-          name: string | null
-          payout_baht: number | null
-          remaining: number | null
-          role: string | null
-          staff_id: string | null
-          used: number | null
-          year: number | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
       v_hourly_density: {
         Row: {
           hour: number | null
           revenue: number | null
           sessions: number | null
           weekday: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_leave_balance: {
+        Row: {
+          comp_entitled: number | null
+          comp_payout_baht: number | null
+          comp_remaining: number | null
+          comp_used: number | null
+          legacy_leave_used: number | null
+          name: string | null
+          personal_paid_days: number | null
+          personal_unpaid_days: number | null
+          personal_used: number | null
+          role: string | null
+          sick_paid_cap: number | null
+          sick_used: number | null
+          staff_id: string | null
+          vac_entitled: number | null
+          vac_payout_baht: number | null
+          vac_remaining: number | null
+          vac_used: number | null
+          year: number | null
         }
         ComputedFields: never
         Relationships: []
@@ -2618,6 +2628,10 @@ export type Database = {
       }
       staff_net_salary: {
         Args: { p_base: number; p_therapist_days: number }
+        Returns: number
+      }
+      staff_vacation_entitled: {
+        Args: { p_started_on: string; p_year: number }
         Returns: number
       }
       staff_salary_expected: { Args: { p_month: string }; Returns: number }
