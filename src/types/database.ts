@@ -2431,8 +2431,10 @@ export type Database = {
           staff_id: string | null
           started_on: string | null
           therapist_days: number | null
+          unpaid_leave_days: number | null
           therapist_id: string | null
           total_income: number | null
+          unpaid_leave_deduction: number | null
         }
         ComputedFields: never
         Relationships: [
@@ -2459,6 +2461,7 @@ export type Database = {
           staff_id: string | null
           started_on: string | null
           therapist_days: number | null
+          unpaid_leave_days: number | null
           therapist_id: string | null
         }
         ComputedFields: never
@@ -2609,6 +2612,10 @@ export type Database = {
       }
       promo_blocks_member_credit: { Args: { txt: string }; Returns: boolean }
       promo_key: { Args: { txt: string }; Returns: string }
+      setting_date: {
+        Args: { p_default: string; p_key: string }
+        Returns: string
+      }
       setting_numeric: {
         Args: { p_default: number; p_key: string }
         Returns: number
@@ -2627,8 +2634,11 @@ export type Database = {
           p_base: number
           p_month: string
           p_started_on: string
-          p_therapist_days: number
-        }
+          p_therapist_days: number; p_unpaid_leave_days: number }
+        Returns: number
+      }
+      staff_probation_unpaid_leave_days: {
+        Args: { p_month: string; p_staff_id: string }
         Returns: number
       }
       staff_net_salary: {

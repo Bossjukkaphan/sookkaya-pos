@@ -621,9 +621,23 @@ actual(check_name, actual_value) as (
                  sp.base_salary)
     end as month_base
   ) mb on true
+  -- วันลาที่ไม่ได้ค่าจ้าง: นับใบลาเองจาก shift_plans ไม่เรียกฟังก์ชันของระบบ
+  -- เลข 119 (วันทดลองงาน) และ 1 ม.ค. 2570 (วันที่กติกาเริ่มใช้) เขียนตรง ๆ ตามระเบียบ
+  -- 'off' คือวันหยุดประจำสัปดาห์ตามปกติ ยังได้ค่าจ้าง จึงไม่นับ
+  left join lateral (
+    select count(*)::int as d
+    from public.shift_plans p
+    where p.staff_id = vm.staff_id
+      and p.plan in ('leave', 'personal', 'sick', 'vacation', 'holiday_comp')
+      and date_trunc('month', p.work_date)::date = vm.month
+      and p.work_date >= date '2027-01-01'
+      and p.work_date < coalesce(sm.confirmed_on, sm.started_on + 119)
+  ) ul on true
   where vm.therapist_days <> t.d
      or vm.month_base_salary <> mb.month_base
-     or vm.net_salary <> greatest(mb.month_base - round(sp.base_salary / 30) * t.d, 0)
+     or vm.unpaid_leave_days <> ul.d
+     or vm.net_salary <> greatest(
+          mb.month_base - round(sp.base_salary / 30) * (t.d + ul.d), 0)
 
   union all
   -- เงินเดือนของเดือนต้องอยู่ระหว่าง 0 กับเงินเดือนเต็ม เสมอ — จับสูตรหารวันที่เพี้ยน

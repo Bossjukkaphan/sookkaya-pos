@@ -95,9 +95,9 @@ const DATA: Record<string, unknown[]> = {
     { work_date: "2026-11-10", therapist_id: PAT_T, sessions: 3, total_commission: 700, request_fee: 100, guarantee_amount: 0, total_income: 800, status: "ok" },
   ],
   v_staff_month: [
-    { staff_id: KEE, therapist_id: null, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 16000, month_base_salary: 16000, daily_rate: 533, net_salary: 16000, salary_deduction: 0, commission: 0, ot_amount: 200, ot_days: 2, package_commission: 300, package_topups: 2, therapist_days: 0, reception_days: 24, guarantee_days: 0, shares_package_pool: true, started_on: null, total_income: 16500 },
-    { staff_id: BOOM_S, therapist_id: BOOM_T, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 15000, month_base_salary: 15000, daily_rate: 500, net_salary: 13500, salary_deduction: 1500, commission: 1600, ot_amount: 100, ot_days: 1, package_commission: 300, package_topups: 1, therapist_days: 3, reception_days: 2, guarantee_days: 1, shares_package_pool: true, started_on: null, total_income: 15500 },
-    { staff_id: LAM, therapist_id: null, name: "ป้าลำดวน", role: "แม่บ้าน", month: "2026-12-01", base_salary: 12000, month_base_salary: 12000, daily_rate: 400, net_salary: 12000, salary_deduction: 0, commission: 0, ot_amount: 0, ot_days: 0, package_commission: 0, package_topups: 0, therapist_days: 0, reception_days: 3, guarantee_days: 0, shares_package_pool: false, started_on: "2026-11-12", total_income: 12000 },
+    { staff_id: KEE, therapist_id: null, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 16000, month_base_salary: 16000, daily_rate: 533, net_salary: 16000, salary_deduction: 0, commission: 0, ot_amount: 200, ot_days: 2, package_commission: 300, package_topups: 2, therapist_days: 0, unpaid_leave_days: 0, unpaid_leave_deduction: 0, reception_days: 24, guarantee_days: 0, shares_package_pool: true, started_on: null, total_income: 16500 },
+    { staff_id: BOOM_S, therapist_id: BOOM_T, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 15000, month_base_salary: 15000, daily_rate: 500, net_salary: 13500, salary_deduction: 1500, commission: 1600, ot_amount: 100, ot_days: 1, package_commission: 300, package_topups: 1, therapist_days: 3, unpaid_leave_days: 0, unpaid_leave_deduction: 0, reception_days: 2, guarantee_days: 1, shares_package_pool: true, started_on: null, total_income: 15500 },
+    { staff_id: LAM, therapist_id: null, name: "ป้าลำดวน", role: "แม่บ้าน", month: "2026-12-01", base_salary: 12000, month_base_salary: 12000, daily_rate: 400, net_salary: 11200, salary_deduction: 0, commission: 0, ot_amount: 0, ot_days: 0, package_commission: 0, package_topups: 0, therapist_days: 0, unpaid_leave_days: 2, unpaid_leave_deduction: 800, reception_days: 3, guarantee_days: 0, shares_package_pool: false, started_on: "2026-11-12", total_income: 11200 },
   ],
   staff_pay: [
     { staff_id: KEE, base_salary: 16000 },
@@ -205,6 +205,11 @@ const shiftsPage = (month?: string) =>
 const teamPage = (from?: string, to?: string) =>
   renderPage(import("../app/(app)/team/page"), {
     searchParams: Promise.resolve(from ? { from, to } : {}),
+  })
+const staffPage = (id: string, month = "2026-12-01") =>
+  renderPage(import("../app/(app)/team/[id]/page"), {
+    params: Promise.resolve({ id }),
+    searchParams: Promise.resolve({ month }),
   })
 const therapistPage = (id: string, month = "2026-12-01") =>
   renderPage(import("../app/(app)/team/therapist/[id]/page"), {
@@ -341,7 +346,8 @@ describe("หน้าทีมงาน /team", () => {
     expect(html).toContain("รวมรับจริง")
     expect(html).toContain("16,500")
     expect(html).toContain("15,500")
-    expect(html).toContain("12,000")
+    // ป้าลำดวนลาระหว่างทดลองงาน 2 วัน → 12,000 − 800 = 11,200
+    expect(html).toContain("11,200")
   })
 
   it("ชื่อหมอกดได้ · หมอที่เป็นพนักงานด้วยลิงก์ไปหน้าฝั่งพนักงาน", async () => {
@@ -371,6 +377,28 @@ describe("หน้าทีมงาน /team", () => {
     const html = await teamPage()
     expect(html).toContain("รวมรับจริง")
     expect(html).not.toContain("เงินเดือนตั้งต้นพนักงานประจำ")
+  })
+})
+
+describe("หน้ารายได้รายคนของพนักงาน /team/[id]", () => {
+  it("คนที่ลาระหว่างทดลองงาน ต้องโชว์บรรทัดหักเงินแยกจากหักวันไปเป็นหมอ", async () => {
+    const html = await staffPage(LAM)
+    expect(html).toContain("หักวันลาระหว่างทดลองงาน")
+    expect(html).toContain("2 วัน")
+    expect(html).toContain("800")
+    // เงินเดือนหลังหัก 12,000 − 800
+    expect(html).toContain("11,200")
+  })
+
+  it("คนที่ไม่มีวันลาที่ถูกหัก ต้องไม่โชว์บรรทัดนั้นเลย", async () => {
+    const html = await staffPage(KEE)
+    expect(html).not.toContain("หักวันลาระหว่างทดลองงาน")
+  })
+
+  it("หักวันที่ไปเป็นหมอยังคิดแยกกันกับวันลา", async () => {
+    const html = await staffPage(BOOM_S)
+    expect(html).toContain("หักวันที่ไปเป็นหมอ")
+    expect(html).not.toContain("หักวันลาระหว่างทดลองงาน")
   })
 })
 

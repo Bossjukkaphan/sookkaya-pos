@@ -253,6 +253,16 @@ export default async function StaffMonthPage({
                   </span>
                   <span>−{formatBaht(Number(pay?.salary_deduction ?? 0))} ฿</span>
                 </li>
+                {Number(pay?.unpaid_leave_days ?? 0) > 0 && (
+                  /* ลาระหว่างทดลองงานไม่ได้ค่าจ้างวันนั้น — วันหยุดประจำสัปดาห์ยังได้ ไม่นับตรงนี้ */
+                  <li className="flex justify-between text-red-700">
+                    <span>
+                      หักวันลาระหว่างทดลองงาน ({formatBaht(Number(pay?.daily_rate ?? 0))} ×{" "}
+                      {Number(pay?.unpaid_leave_days ?? 0)} วัน)
+                    </span>
+                    <span>−{formatBaht(Number(pay?.unpaid_leave_deduction ?? 0))} ฿</span>
+                  </li>
+                )}
                 <li className="flex justify-between border-t pt-1 font-semibold">
                   <span>เงินเดือนหลังหัก</span>
                   <span>{formatBaht(Number(pay?.net_salary ?? 0))} ฿</span>
