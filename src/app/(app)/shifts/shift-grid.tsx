@@ -12,6 +12,8 @@ type Person = { id: string; name: string; role?: string }
 type LeaveBalance = {
   staff_id: string | null
   name: string | null
+  started_on: string | null
+  probation_until: string | null
   comp_entitled: number | null
   comp_used: number | null
   comp_remaining: number | null
@@ -150,8 +152,18 @@ export function ShiftGrid({
               (() => {
                 const b = balances.find((x) => x.staff_id === person.id)
                 if (!b) return null
+                const onProbation = Boolean(b.probation_until && today < b.probation_until)
                 return (
                   <span className="ml-1 block text-[10px] font-normal leading-tight">
+                    {/* ไม่มีวันเริ่มงาน = คิดสิทธิ์พักร้อนไม่ได้ ต้องบอกให้เห็น ไม่ใช่ขึ้น 0 เงียบ ๆ */}
+                    {!b.started_on && (
+                      <span className="block text-red-600">⚠ ยังไม่ได้กรอกวันเริ่มงาน</span>
+                    )}
+                    {onProbation && (
+                      <span className="block text-orange-600">
+                        ทดลองงานถึง {b.probation_until!.slice(8, 10)}/{b.probation_until!.slice(5, 7)}
+                      </span>
+                    )}
                     {(b.comp_entitled ?? 0) > 0 && (
                       <span className={(b.comp_remaining ?? 0) === 0 ? "text-slate-400" : "text-sky-700"}>
                         ชด {b.comp_used ?? 0}/{b.comp_entitled}

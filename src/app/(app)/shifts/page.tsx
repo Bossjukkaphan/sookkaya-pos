@@ -58,7 +58,7 @@ export default async function ShiftsPage({
     supabase
       .from("v_leave_balance")
       .select(
-        "staff_id, name, comp_entitled, comp_used, comp_remaining, vac_entitled, vac_used, vac_remaining, personal_paid_days, personal_used, personal_unpaid_days, sick_used, comp_payout_baht, vac_payout_baht"
+        "staff_id, name, started_on, probation_until, comp_entitled, comp_used, comp_remaining, vac_entitled, vac_used, vac_remaining, personal_paid_days, personal_used, personal_unpaid_days, sick_used, comp_payout_baht, vac_payout_baht"
       )
       .eq("year", y),
   ])
@@ -132,7 +132,11 @@ export default async function ShiftsPage({
                     {b.comp_used}/{b.comp_entitled}
                   </td>
                   <td className="py-1 text-right">
-                    {(b.vac_entitled ?? 0) > 0 ? `${b.vac_used}/${b.vac_entitled}` : "ยังไม่ครบ 1 ปี"}
+                    {(b.vac_entitled ?? 0) > 0
+                      ? `${b.vac_used}/${b.vac_entitled}`
+                      : b.started_on
+                        ? "ยังไม่ครบ 1 ปี"
+                        : "⚠ ไม่มีวันเริ่มงาน"}
                   </td>
                   <td
                     className={`py-1 text-right ${
@@ -166,7 +170,13 @@ export default async function ShiftsPage({
           </table>
           <p className="mt-2 text-xs text-slate-400">
             ลากิจ: 3 วันแรกของปีได้ค่าจ้าง เลขที่ขึ้นสีแดงคือส่วนที่เกินและไม่ได้ค่าจ้าง ·
-            ลาป่วยได้ค่าจ้างไม่เกิน 30 วันทำงาน/ปี
+            ลาป่วยได้ค่าจ้างไม่เกิน 30 วันทำงาน/ปี · ระหว่างทดลองงานใช้วันหยุดชดเชยกับลากิจไม่ได้
+            (สิทธิ์ยังสะสมไว้)
+            {balances!.some((b) => !b.started_on) && (
+              <span className="mt-1 block text-red-600">
+                ⚠ มีพนักงานที่ยังไม่ได้กรอกวันเริ่มงาน — สิทธิ์พักร้อนจะยังไม่ขึ้นจนกว่าจะกรอก
+              </span>
+            )}
           </p>
         </div>
       )}

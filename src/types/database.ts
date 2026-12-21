@@ -1826,6 +1826,7 @@ export type Database = {
       }
       staff_members: {
         Row: {
+          confirmed_on: string | null
           created_at: string
           id: string
           is_active: boolean
@@ -1839,6 +1840,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          confirmed_on?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
@@ -1851,6 +1853,7 @@ export type Database = {
           therapist_id?: string | null
         }
         Update: {
+          confirmed_on?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
@@ -2140,9 +2143,11 @@ export type Database = {
           personal_unpaid_days: number | null
           personal_used: number | null
           role: string | null
+          probation_until: string | null
           sick_paid_cap: number | null
           sick_used: number | null
           staff_id: string | null
+          started_on: string | null
           vac_entitled: number | null
           vac_payout_baht: number | null
           vac_remaining: number | null
@@ -2629,6 +2634,10 @@ export type Database = {
       staff_net_salary: {
         Args: { p_base: number; p_therapist_days: number }
         Returns: number
+      }
+      staff_probation_until: {
+        Args: { p_confirmed_on: string; p_started_on: string }
+        Returns: string
       }
       staff_vacation_entitled: {
         Args: { p_started_on: string; p_year: number }

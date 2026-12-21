@@ -65,10 +65,10 @@ const DATA: Record<string, unknown[]> = {
     { work_date: "2027-01-08", staff_id: LAM, therapist_id: null, plan: "vacation" },
   ],
   v_leave_balance: [
-    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, comp_entitled: 13, comp_used: 2, comp_remaining: 11, vac_entitled: 6, vac_used: 0, vac_remaining: 6, personal_paid_days: 3, personal_used: 4, personal_unpaid_days: 1, sick_used: 2, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5863, vac_payout_baht: 3198 },
-    { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 6, vac_used: 0, vac_remaining: 6, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 6500, vac_payout_baht: 3000 },
+    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 2, comp_remaining: 11, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 4, personal_unpaid_days: 1, sick_used: 2, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5863, vac_payout_baht: 0 },
+    { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 6500, vac_payout_baht: 0 },
     // ป้าลำดวนเริ่ม 12 พ.ย. 69 — ปี 2570 ยังทำงานไม่ครบ 1 ปีตอนต้นปี สิทธิ์พักร้อนจึงเป็น 0
-    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5200, vac_payout_baht: 0 },
+    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, started_on: "2026-11-12", probation_until: "2027-03-11", comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5200, vac_payout_baht: 0 },
   ],
   v_overtime: [
     { id: "ot-1", work_date: "2026-12-01", staff_id: KEE, staff_name: "กี้ รีเซฟชั่น", status: "approved", amount: 100, requested_by: null, note: null, decided_by: null },
@@ -295,13 +295,22 @@ describe("หน้าจัดวันหยุด /shifts", () => {
     expect(html).toContain("ชด 2/13")
     // รวมจ่ายคืนสิ้นปี = 5,863 + 6,500 + 5,200
     expect(html).toContain("17,563")
-    // ค้างถ้าลาออก (พักร้อน) = 3,198 + 3,000 + 0
-    expect(html).toContain("6,198")
   })
 
   it("คนที่ยังทำงานไม่ครบ 1 ปี ต้องขึ้นว่ายังไม่มีสิทธิ์พักร้อน ไม่ใช่เลข 0", async () => {
     const html = await shiftsPage("2027-01")
     expect(html).toContain("ยังไม่ครบ 1 ปี")
+  })
+
+  it("คนที่ยังไม่ได้กรอกวันเริ่มงาน ต้องเตือนให้เห็น ไม่ใช่เงียบแล้วให้สิทธิ์ 0", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("ไม่มีวันเริ่มงาน")
+    expect(html).toContain("ยังไม่ได้กรอกวันเริ่มงาน")
+  })
+
+  it("คนที่ยังทดลองงานอยู่ ต้องขึ้นวันที่พ้นทดลองงานข้างชื่อ", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("ทดลองงานถึง 11/03")
   })
 
   it("ลากิจที่เกิน 3 วัน ต้องโชว์ส่วนที่ไม่ได้ค่าจ้างให้เห็น", async () => {
