@@ -1968,6 +1968,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          started_on: string | null
           status: string
         }
         ComputedFields: never
@@ -1975,12 +1976,14 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          started_on?: string | null
           status?: string
         }
         Update: {
           created_at?: string
           id?: string
           name?: string
+          started_on?: string | null
           status?: string
         }
         Relationships: []

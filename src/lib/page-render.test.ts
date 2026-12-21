@@ -33,10 +33,12 @@ const DATA: Record<string, unknown[]> = {
     { id: "resigned-1", name: "กุล", status: "resigned" },
   ],
   staff_members: [
-    { id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: true, started_on: null },
-    { id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: BOOM_T, shares_package_pool: true, started_on: null },
-    { id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: "2026-11-12" },
-    { id: "gone-1", name: "เค้ก", role: "ผู้ช่วยผู้จัดการ", is_active: false, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: null },
+    { id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: true, started_on: "2026-10-31", confirmed_on: null },
+    { id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: BOOM_T, shares_package_pool: true, started_on: "2026-10-07", confirmed_on: null },
+    { id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: "2026-11-12", confirmed_on: null },
+    // คนเก่าที่ยังไม่มีวันเริ่มงาน — ต้องขึ้นแถบเตือนให้ไล่เก็บ
+    { id: "nodate-1", name: "คนเก่าไม่มีวันเริ่ม", role: "พ่อบ้าน", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: null, confirmed_on: null },
+    { id: "gone-1", name: "เค้ก", role: "ผู้ช่วยผู้จัดการ", is_active: false, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: null, confirmed_on: null },
   ],
   attendance: [
     { work_date: "2026-12-01", staff_id: KEE, therapist_id: null, checked_in_at: "2026-12-01T02:00:00Z", checked_out_at: "2026-12-01T13:30:00Z", created_by: null },
@@ -170,6 +172,10 @@ function fakeClient() {
 
 let role = "admin"
 
+// หน้า /settings มีฟอร์มที่เป็น client component และ import server action มา
+// ซึ่งลากเอา @/lib/line (import "server-only") เข้ามาในกราฟโมดูลแบนของ vitest
+// ของจริงไม่พังเพราะ "use server" กันขอบให้ — ที่นี่จึงปิดปากมันแทน
+vi.mock("server-only", () => ({}))
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fakeClient() }))
 vi.mock("@/lib/auth", () => ({ getMyProfile: async () => ({ id: "u1", role }) }))
 vi.mock("next/navigation", () => ({
@@ -206,6 +212,7 @@ const teamPage = (from?: string, to?: string) =>
   renderPage(import("../app/(app)/team/page"), {
     searchParams: Promise.resolve(from ? { from, to } : {}),
   })
+const settingsPage = () => renderPage(import("../app/(app)/settings/page"), {})
 const staffPage = (id: string, month = "2026-12-01") =>
   renderPage(import("../app/(app)/team/[id]/page"), {
     params: Promise.resolve({ id }),
@@ -377,6 +384,55 @@ describe("หน้าทีมงาน /team", () => {
     const html = await teamPage()
     expect(html).toContain("รวมรับจริง")
     expect(html).not.toContain("เงินเดือนตั้งต้นพนักงานประจำ")
+  })
+})
+
+describe("หน้าตั้งค่า /settings — แท็บคนในทีม", () => {
+  it("เปิดมาเจอแท็บคนในทีมก่อน พร้อมปุ่มเพิ่มคน", async () => {
+    const html = await settingsPage()
+    expect(html).toContain("เพิ่มคนเข้าทีม")
+    expect(html).toContain("ป้าลำดวน")
+    expect(html).toContain("กี้ รีเซฟชั่น")
+  })
+
+  it("คนที่ยังไม่มีวันเริ่มงาน ต้องขึ้นแถบเตือนพร้อมชื่อ", async () => {
+    const html = await settingsPage()
+    expect(html).toContain("ยังไม่ได้กรอกวันเริ่มงาน")
+    expect(html).toContain("คนเก่าไม่มีวันเริ่ม")
+  })
+
+  it("คนลาออกแล้วต้องไม่ถูกไล่ตามเรื่องข้อมูลไม่ครบ", async () => {
+    const html = await settingsPage()
+    const warn = html.slice(html.indexOf("ยังไม่ได้กรอกวันเริ่มงาน"))
+    expect(warn.slice(0, 500)).not.toContain("เค้ก")
+  })
+
+  it("คนที่ยังทดลองงานอยู่ ต้องติดป้ายบอกวันพ้นทดลองงาน", async () => {
+    // ป้าลำดวนเริ่ม 12 พ.ย. 69 → พ้น 11 มี.ค. 70
+    const html = await settingsPage()
+    expect(html).toContain("ทดลองงานถึง 11 มี.ค. 2570")
+  })
+
+  it("คนที่ลงนวดเองด้วยต้องติดป้ายให้เห็น ไม่ต้องไปเปิดอีกแท็บ", async () => {
+    expect(await settingsPage()).toContain("ลงนวดด้วย")
+  })
+
+  it("ผู้จัดการต้องเห็นว่าช่องเงินเดือนไม่ใช่ของตัวเอง", async () => {
+    role = "manager"
+    try {
+      expect(await settingsPage()).toContain("รอเจ้าของร้านใส่ให้")
+    } finally {
+      role = "admin"
+    }
+  })
+
+  it("อ่าน staff_pay ไม่ได้ (RLS ปิด) ต้องยังเรนเดอร์รายชื่อได้ ไม่ใช่ทั้งหน้าพัง", async () => {
+    empty = new Set(["staff_pay"])
+    try {
+      expect(await settingsPage()).toContain("ป้าลำดวน")
+    } finally {
+      empty = new Set()
+    }
   })
 })
 
