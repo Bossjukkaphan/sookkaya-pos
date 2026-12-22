@@ -4,6 +4,13 @@ import { revalidatePath, updateTag } from "next/cache"
 
 import { promoKey } from "@/lib/promo"
 import { NEW_ROLE_VALUE } from "@/lib/staff-roles"
+import { todayInShopTz } from "@/lib/datetime"
+import { pushLineMessage } from "@/lib/line"
+import {
+  parseStaffForm,
+  staffAddedLineMessage,
+  type StaffFormValue,
+} from "@/lib/staff-onboarding"
 import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
 import type { TablesInsert } from "@/types/database"
@@ -55,50 +62,188 @@ export async function saveTherapist(formData: FormData): Promise<ActionResult> {
 /* ---------------- ทีมงาน (ไม่ใช่หมอนวด) ---------------- */
 
 /**
- * เพิ่ม/แก้ไขทีมงาน — ชื่อ ตำแหน่ง และสถานะลาออก
+ * เพิ่ม/แก้ไขคนเข้าทีม — ฟอร์มเดียวครอบทั้งหมอนวด พนักงาน และคนที่เป็นทั้งสองอย่าง
  *
- * ตำแหน่งเก็บเป็นข้อความอิสระ ร้านตั้งชื่อตำแหน่งใหม่ได้เองโดยไม่ต้องรอแก้โค้ด
- * (staffRoleOptions จะเอาตำแหน่งที่มีอยู่จริงมาเป็นตัวเลือกให้ครั้งต่อไปเอง)
+ * เดิมคนหนึ่งคนต้องกรอกสามที่ (แท็บหมอนวด + แท็บพนักงาน + การ์ดเงินเดือนหน้า /team)
+ * และฟอร์มไม่มีช่องวันเริ่มงานเลย ทำให้กี้กับบูมไม่มีวันเริ่มงานอยู่สองเดือน
+ * เงินเดือนเดือนแรกจึงคิดเต็มทั้งที่ทำงานวันเดียว และคิดสิทธิ์พักร้อนไม่ได้
+ *
+ * ตอนนี้กดครั้งเดียวสร้างครบทุกแถวที่ต้องมี:
+ *   หมอนวด        → therapists
+ *   พนักงาน       → staff_members (+ staff_pay จากทริกเกอร์)
+ *   ทั้งสองอย่าง   → ทั้งคู่ แล้วผูก staff_members.therapist_id ให้เอง
  *
  * "ลาออกแล้ว" = is_active false ไม่ใช่การลบ — ประวัติเข้างานและแผนวันหยุดยังอยู่ครบ
- * ชื่อหายจากรายการติ๊กเช็คอินและตารางจัดวันหยุดเท่านั้น
+ * "พาร์ทไทม์" เป็นคนละคำถามกับลาออก: ยังอยู่กับร้านแต่ไม่ได้คาดหวังว่าจะมาทุกวัน
  *
- * "พาร์ทไทม์" เป็นคนละคำถามกับลาออก: ยังอยู่กับร้าน แต่ไม่ได้คาดหวังว่าจะมาทุกวัน
- * จึงไม่ถูกนับว่าขาดงานในหน้าเข้างาน และไม่ต้องลงวันหยุดล่วงหน้าให้
+ * ⚠️ เงินเดือนเขียนได้เฉพาะเจ้าของร้าน (นโยบาย staff_pay_update เป็น admin)
+ * ผู้จัดการกรอกอย่างอื่นได้หมด ช่องเงินเดือนถูกล็อกไว้ และระบบจะแจ้งไลน์ว่ายังไม่ได้ตั้ง
  */
 export async function saveStaffMember(formData: FormData): Promise<ActionResult> {
   const supabase = await createClient()
-  const id = String(formData.get("id") ?? "").trim()
-  const name = String(formData.get("name") ?? "").trim()
-  const picked = String(formData.get("role") ?? "").trim()
-  const typed = String(formData.get("role_custom") ?? "").trim()
-  const role = picked === NEW_ROLE_VALUE ? typed : picked
-  const status = String(formData.get("status") ?? "active")
-  const isPartTime = formData.get("is_part_time") === "on"
+  const profile = await getMyProfile()
+  const canEditSalary = profile?.role === "admin"
 
-  if (!name) return { ok: false, error: "กรุณากรอกชื่อพนักงาน" }
-  if (!role) return { ok: false, error: "กรุณาระบุตำแหน่ง" }
-  if (!["active", "resigned"].includes(status)) {
-    return { ok: false, error: "สถานะไม่ถูกต้อง" }
+  const parsed = parseStaffForm(
+    {
+      id: String(formData.get("id") ?? ""),
+      kind: String(formData.get("kind") ?? ""),
+      name: String(formData.get("name") ?? ""),
+      role:
+        String(formData.get("role") ?? "") === NEW_ROLE_VALUE
+          ? ""
+          : String(formData.get("role") ?? ""),
+      roleCustom: String(formData.get("role_custom") ?? ""),
+      startedOn: String(formData.get("started_on") ?? ""),
+      confirmedOn: String(formData.get("confirmed_on") ?? ""),
+      baseSalary: String(formData.get("base_salary") ?? ""),
+      status: String(formData.get("status") ?? "active"),
+      isPartTime: formData.get("is_part_time") === "on",
+      sharesPackagePool: formData.get("shares_package_pool") === "on",
+    },
+    todayInShopTz(),
+    canEditSalary
+  )
+  if (!parsed.ok) return { ok: false, error: parsed.error }
+  const v = parsed.value
+
+  // ── คนที่มีอยู่แล้ว: อ่านของเดิมมาก่อน เพื่อรู้ว่าผูกหมอไว้หรือยัง ──
+  let existing: { therapist_id: string | null } | null = null
+  if (v.id) {
+    const { data, error } = await supabase
+      .from("staff_members")
+      .select("therapist_id")
+      .eq("id", v.id)
+      .maybeSingle()
+    if (error) return fail(error)
+    if (!data) return { ok: false, error: "ไม่พบพนักงานคนนี้" }
+    existing = data
+    // ปลดสถานะหมอออกจากคนที่เคยเป็นไม่ได้ เพราะบิลและค่ามือเดิมอ้างแถวหมออยู่
+    if (v.kind === "staff" && data.therapist_id) {
+      return {
+        ok: false,
+        error: "คนนี้เป็นหมอนวดอยู่แล้ว ปลดออกไม่ได้ (บิลเดิมอ้างถึงอยู่) — ใช้ \"ลาออกแล้ว\" แทน",
+      }
+    }
+  }
+
+  const therapistStatus = v.isActive ? "active" : "resigned"
+  let therapistId = existing?.therapist_id ?? null
+  // จำไว้ว่าแถวหมอเกิดจากการกดครั้งนี้ ถ้าขั้นต่อไปพัง จะได้เก็บกวาดคืน
+  let createdTherapistHere = false
+
+  if (v.kind !== "staff") {
+    if (therapistId) {
+      // ชื่อต้องไม่หลุดจากกัน ไม่งั้นหน้าคิวเรียกชื่อหนึ่ง หน้าเงินอีกชื่อหนึ่ง
+      const { error } = await supabase
+        .from("therapists")
+        .update({ name: v.name, status: therapistStatus, started_on: v.startedOn })
+        .eq("id", therapistId)
+      if (error) return fail(error)
+    } else {
+      const { data, error } = await supabase
+        .from("therapists")
+        .insert({ name: v.name, status: therapistStatus, started_on: v.startedOn })
+        .select("id")
+        .single()
+      if (error) return fail(error)
+      therapistId = data.id
+      createdTherapistHere = true
+    }
+  }
+
+  // หมอนวดล้วน: จบแค่แถว therapists ไม่มีแถวพนักงาน ไม่มีเงินเดือน
+  if (v.kind === "therapist") {
+    updateTag("therapists")
+    refreshStaff()
+    if (!v.id) await notifyStaffAdded(supabase, v, profile, false)
+    return { ok: true }
   }
 
   const row = {
-    name,
-    role,
-    is_active: status === "active",
-    is_part_time: isPartTime,
+    name: v.name,
+    role: v.role,
+    is_active: v.isActive,
+    is_part_time: v.isPartTime,
+    started_on: v.startedOn,
+    confirmed_on: v.confirmedOn,
+    shares_package_pool: v.sharesPackagePool,
+    ...(therapistId ? { therapist_id: therapistId } : {}),
   }
-  const { error } = id
-    ? await supabase.from("staff_members").update(row).eq("id", id)
-    : await supabase.from("staff_members").insert(row)
 
-  if (error) return fail(error)
-  // หน้าที่โชว์รายชื่อทีมงาน — ต้องเห็นผลทันทีหลังบันทึก ไม่ต้องรอ cache หมดอายุ
+  const saved = v.id
+    ? await supabase.from("staff_members").update(row).eq("id", v.id).select("id").single()
+    : await supabase.from("staff_members").insert(row).select("id").single()
+
+  if (saved.error) {
+    // เก็บกวาดแถวหมอที่เพิ่งสร้างค้างไว้ ไม่งั้นจะมีหมอผีโผล่ในหน้าขายของ
+    if (createdTherapistHere && therapistId) {
+      await supabase.from("therapists").delete().eq("id", therapistId)
+    }
+    return fail(saved.error)
+  }
+
+  // เงินเดือน: แถว staff_pay มีอยู่แล้วเสมอจากทริกเกอร์ staff_members_pay_row
+  if (v.baseSalary !== null) {
+    const { error } = await supabase
+      .from("staff_pay")
+      .update({ base_salary: v.baseSalary })
+      .eq("staff_id", saved.data.id)
+    if (error) return fail(error)
+  }
+
+  if (v.kind !== "staff") updateTag("therapists")
+  refreshStaff()
+  if (!v.id) await notifyStaffAdded(supabase, v, profile, v.baseSalary !== null)
+  return { ok: true }
+}
+
+/** หน้าที่ต้องเห็นชื่อใหม่ทันที ไม่ต้องรอ cache หมดอายุ */
+function refreshStaff() {
   revalidatePath("/checkin")
   revalidatePath("/shifts")
   revalidatePath("/team")
+  revalidatePath("/attendance")
   refresh()
-  return { ok: true }
+}
+
+/**
+ * แจ้งเจ้าของร้านทางไลน์ว่ามีคนใหม่ — ส่งเฉพาะตอนเพิ่มคน ไม่ส่งทุกการแก้ไข
+ *
+ * ช่องทางผู้ช่วยมีโควตาเดือนละ 300 ข้อความและนับรายผู้รับ จึงส่งเท่าที่จำเป็น
+ * ⚠️ ส่งไม่สำเร็จต้องไม่ทำให้การบันทึกล้ม — คนถูกเพิ่มเข้าระบบไปแล้ว
+ */
+async function notifyStaffAdded(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  v: StaffFormValue,
+  profile: { full_name?: string | null; email?: string | null } | null,
+  hasSalary: boolean
+): Promise<void> {
+  try {
+    const { data } = await supabase
+      .from("settings")
+      .select("value")
+      .eq("key", "staff_change_notify_line_ids")
+      .maybeSingle()
+    const ids = (data?.value ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (ids.length === 0) return
+
+    const text = staffAddedLineMessage({
+      name: v.name,
+      kind: v.kind,
+      role: v.role,
+      startedOn: v.startedOn,
+      confirmedOn: v.confirmedOn,
+      hasSalary,
+      savedBy: profile?.full_name || profile?.email || "ทีมงาน",
+    })
+    await Promise.all(ids.map((id) => pushLineMessage(id, text)))
+  } catch (e) {
+    console.error("แจ้งไลน์เรื่องพนักงานใหม่ไม่สำเร็จ", e)
+  }
 }
 
 /* ---------------- เมนูบริการ ---------------- */

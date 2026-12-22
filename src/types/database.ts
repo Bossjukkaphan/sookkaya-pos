@@ -1826,6 +1826,7 @@ export type Database = {
       }
       staff_members: {
         Row: {
+          confirmed_on: string | null
           created_at: string
           id: string
           is_active: boolean
@@ -1839,6 +1840,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          confirmed_on?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
@@ -1851,6 +1853,7 @@ export type Database = {
           therapist_id?: string | null
         }
         Update: {
+          confirmed_on?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
@@ -1965,6 +1968,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          started_on: string | null
           status: string
         }
         ComputedFields: never
@@ -1972,12 +1976,14 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          started_on?: string | null
           status?: string
         }
         Update: {
           created_at?: string
           id?: string
           name?: string
+          started_on?: string | null
           status?: string
         }
         Relationships: []
@@ -2124,6 +2130,32 @@ export type Database = {
           revenue: number | null
           sessions: number | null
           weekday: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_leave_balance: {
+        Row: {
+          comp_entitled: number | null
+          comp_payout_baht: number | null
+          comp_remaining: number | null
+          comp_used: number | null
+          legacy_leave_used: number | null
+          name: string | null
+          personal_paid_days: number | null
+          personal_unpaid_days: number | null
+          personal_used: number | null
+          role: string | null
+          probation_until: string | null
+          sick_paid_cap: number | null
+          sick_used: number | null
+          staff_id: string | null
+          started_on: string | null
+          vac_entitled: number | null
+          vac_payout_baht: number | null
+          vac_remaining: number | null
+          vac_used: number | null
+          year: number | null
         }
         ComputedFields: never
         Relationships: []
@@ -2402,8 +2434,10 @@ export type Database = {
           staff_id: string | null
           started_on: string | null
           therapist_days: number | null
+          unpaid_leave_days: number | null
           therapist_id: string | null
           total_income: number | null
+          unpaid_leave_deduction: number | null
         }
         ComputedFields: never
         Relationships: [
@@ -2430,6 +2464,7 @@ export type Database = {
           staff_id: string | null
           started_on: string | null
           therapist_days: number | null
+          unpaid_leave_days: number | null
           therapist_id: string | null
         }
         ComputedFields: never
@@ -2580,11 +2615,19 @@ export type Database = {
       }
       promo_blocks_member_credit: { Args: { txt: string }; Returns: boolean }
       promo_key: { Args: { txt: string }; Returns: string }
+      setting_date: {
+        Args: { p_default: string; p_key: string }
+        Returns: string
+      }
       setting_numeric: {
         Args: { p_default: number; p_key: string }
         Returns: number
       }
       staff_daily_rate: { Args: { p_base: number }; Returns: number }
+      staff_holiday_comp_entitled: {
+        Args: { p_started_on: string; p_year: number }
+        Returns: number
+      }
       staff_month_base_salary: {
         Args: { p_base: number; p_month: string; p_started_on: string }
         Returns: number
@@ -2594,12 +2637,23 @@ export type Database = {
           p_base: number
           p_month: string
           p_started_on: string
-          p_therapist_days: number
-        }
+          p_therapist_days: number; p_unpaid_leave_days: number }
+        Returns: number
+      }
+      staff_probation_unpaid_leave_days: {
+        Args: { p_month: string; p_staff_id: string }
         Returns: number
       }
       staff_net_salary: {
         Args: { p_base: number; p_therapist_days: number }
+        Returns: number
+      }
+      staff_probation_until: {
+        Args: { p_confirmed_on: string; p_started_on: string }
+        Returns: string
+      }
+      staff_vacation_entitled: {
+        Args: { p_started_on: string; p_year: number }
         Returns: number
       }
       staff_salary_expected: { Args: { p_month: string }; Returns: number }

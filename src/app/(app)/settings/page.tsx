@@ -1,3 +1,4 @@
+import { todayInShopTz } from "@/lib/datetime"
 import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
 import { TherapistsTab } from "./therapists-tab"
@@ -22,6 +23,7 @@ export default async function SettingsPage() {
     { data: therapists },
     { data: staff },
     { data: services },
+    { data: staffPay },
     { data: settingsRows },
     { data: allowed },
     { data: profiles },
@@ -34,11 +36,17 @@ export default async function SettingsPage() {
     { data: rewardServices },
   ] = await Promise.all([
     supabase.from("therapists").select("id, name, status").order("name"),
-    supabase.from("staff_members").select("id, name, role, is_active, is_part_time").order("name"),
+    supabase
+      .from("staff_members")
+      .select(
+        "id, name, role, is_active, is_part_time, started_on, confirmed_on, therapist_id, shares_package_pool"
+      )
+      .order("name"),
     supabase
       .from("services")
       .select("id, name, price, commission, is_active")
       .order("name"),
+    supabase.from("staff_pay").select("staff_id, base_salary"),
     supabase.from("settings").select("key, value"),
     supabase.from("allowed_users").select("email, role, full_name").order("email"),
     supabase.from("profiles").select("email"),
@@ -76,6 +84,13 @@ export default async function SettingsPage() {
   const isAdmin = role === "admin"
   const canEditCatalog = role === "admin" || role === "manager"
 
+  // เงินเดือนมาคนละ query เพราะ staff_pay มี RLS ของตัวเอง — อ่านไม่ได้ก็ยังเรนเดอร์รายชื่อได้
+  const payById = new Map((staffPay ?? []).map((p) => [p.staff_id, p.base_salary]))
+  const staffWithPay = (staff ?? []).map((s) => ({
+    ...s,
+    base_salary: payById.get(s.id) ?? null,
+  }))
+
   const settings = Object.fromEntries(
     (settingsRows ?? []).map((s) => [s.key, s.value ?? ""])
   )
@@ -97,13 +112,15 @@ export default async function SettingsPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <h1 className="text-xl font-bold">ตั้งค่า</h1>
 
-      <Tabs defaultValue="therapists">
+      <Tabs defaultValue="staff">
         <TabsList className="w-full">
+          {/* คนในทีมมาก่อน เพราะเป็นที่เดียวที่เพิ่มคนใหม่ได้ครบทุกบทบาท
+              แท็บหมอนวดเหลือไว้แก้ชื่อ/สถานะหมอที่มีอยู่แล้วเท่านั้น */}
+          <TabsTrigger value="staff" className="flex-1">
+            คนในทีม
+          </TabsTrigger>
           <TabsTrigger value="therapists" className="flex-1">
             หมอนวด
-          </TabsTrigger>
-          <TabsTrigger value="staff" className="flex-1">
-            พนักงาน
           </TabsTrigger>
           <TabsTrigger value="services" className="flex-1">
             เมนู
@@ -141,7 +158,12 @@ export default async function SettingsPage() {
         </TabsContent>
 
         <TabsContent value="staff" className="pt-4">
-          <StaffTab staff={staff ?? []} canEdit={canEditCatalog} />
+          <StaffTab
+            staff={staffWithPay}
+            canEdit={canEditCatalog}
+            canEditSalary={isAdmin}
+            today={todayInShopTz()}
+          />
         </TabsContent>
 
         <TabsContent value="services" className="pt-4">

@@ -7,6 +7,10 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }))
 import { createClient } from "@/lib/supabase/server"
 import { saveSetting } from "./settings-actions"
 
+// settings-actions เรียก @/lib/line (import "server-only") เพื่อแจ้งไลน์ตอนเพิ่มคนใหม่
+// ของจริงไม่พังเพราะ "use server" กันขอบ — กราฟโมดูลแบนของ vitest ไม่มีขอบนั้น
+vi.mock("server-only", () => ({}))
+
 /**
  * ค่าในตาราง settings ถูก view ใน SQL เอาไป cast เป็นตัวเลขตรง ๆ
  * (credit_card_fee_pct → v_card_fee_daily → หน้า /finance ·

@@ -7,6 +7,18 @@ import { getMyProfile } from "@/lib/auth"
 
 type Result = { ok: true } | { ok: false; error: string }
 
+/** ประเภทแผนที่หน้าจอตั้งได้ — ด่านจริงอยู่ที่ทริกเกอร์ในฐานข้อมูล */
+export type PlanKind = "off" | "leave" | "holiday_comp" | "personal" | "sick" | "vacation"
+
+/**
+ * สิทธิ์ "หยุดแล้วยังได้เงิน" ซึ่งมีเฉพาะคนที่รับเป็นเงินเดือน
+ * หมอนวดคิดค่ามือตามคิวที่ทำจริง วันที่ไม่ได้มาจึงไม่มีค่ามืออยู่แล้ว ไม่ต้องมีโควตา
+ *
+ * ลาป่วยไม่อยู่ในนี้ตั้งใจ — หมอลาป่วยบันทึกได้ และควรบันทึก เพราะมีผลกับการจัดกำลัง
+ * ด่านจริงอีกชั้นอยู่ที่ทริกเกอร์ shift_plans_leave_guard() ในฐานข้อมูล
+ */
+const STAFF_ONLY: PlanKind[] = ["holiday_comp", "personal", "vacation"]
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 async function requireManager() {
@@ -25,12 +37,19 @@ function refresh() {
 export async function setShiftPlan(
   workDate: string,
   person: { therapistId?: string; staffId?: string },
-  plan: "off" | "leave" | null
+  plan: PlanKind | null
 ): Promise<Result> {
   if (!DATE_RE.test(workDate)) return { ok: false, error: "วันที่ไม่ถูกต้อง" }
   const hasTherapist = Boolean(person.therapistId)
   if (hasTherapist === Boolean(person.staffId)) {
     return { ok: false, error: "ระบุคนไม่ถูกต้อง" }
+  }
+  if (plan && hasTherapist && STAFF_ONLY.includes(plan)) {
+    return {
+      ok: false,
+      error:
+        "วันหยุดชดเชย ลากิจ และลาพักร้อน มีเฉพาะพนักงานที่รับเป็นเงินเดือน — พี่หมอนวดคิดค่ามือตามคิวที่ทำจริง ถ้าหยุดให้ลง \"หยุด\" หรือ \"ลา\" แทน",
+    }
   }
   const me = await requireManager()
   if (!me) return { ok: false, error: "เฉพาะผู้จัดการ/แอดมินเท่านั้น" }
@@ -89,6 +108,9 @@ export async function copyPreviousWeek(weekStart: string): Promise<Result> {
 
   // unique index กันซ้ำต่อคนต่อวันอยู่แล้ว — แถวที่ชน (ช่องที่จัดไว้แล้ว) ข้ามไปเงียบๆ
   for (const p of prevPlans) {
+    // วันหยุดชดเชยกับพักร้อนเป็นสิทธิ์รายปีที่พนักงานเลือกเอง ไม่ใช่แพตเทิร์นรายสัปดาห์
+    // ลอกต่อไปเรื่อย ๆ จะกินสิทธิ์เขาหมดโดยไม่มีใครตั้งใจ
+    if (p.plan === "holiday_comp" || p.plan === "vacation") continue
     await supabase.from("shift_plans").insert({
       work_date: shift(p.work_date, 7),
       therapist_id: p.therapist_id,

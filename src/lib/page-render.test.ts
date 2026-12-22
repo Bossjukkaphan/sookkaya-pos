@@ -33,10 +33,12 @@ const DATA: Record<string, unknown[]> = {
     { id: "resigned-1", name: "กุล", status: "resigned" },
   ],
   staff_members: [
-    { id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: true, started_on: null },
-    { id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: BOOM_T, shares_package_pool: true, started_on: null },
-    { id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: "2026-11-12" },
-    { id: "gone-1", name: "เค้ก", role: "ผู้ช่วยผู้จัดการ", is_active: false, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: null },
+    { id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: true, started_on: "2026-10-31", confirmed_on: null },
+    { id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", is_active: true, is_part_time: false, therapist_id: BOOM_T, shares_package_pool: true, started_on: "2026-10-07", confirmed_on: null },
+    { id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: "2026-11-12", confirmed_on: null },
+    // คนเก่าที่ยังไม่มีวันเริ่มงาน — ต้องขึ้นแถบเตือนให้ไล่เก็บ
+    { id: "nodate-1", name: "คนเก่าไม่มีวันเริ่ม", role: "พ่อบ้าน", is_active: true, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: null, confirmed_on: null },
+    { id: "gone-1", name: "เค้ก", role: "ผู้ช่วยผู้จัดการ", is_active: false, is_part_time: false, therapist_id: null, shares_package_pool: false, started_on: null, confirmed_on: null },
   ],
   attendance: [
     { work_date: "2026-12-01", staff_id: KEE, therapist_id: null, checked_in_at: "2026-12-01T02:00:00Z", checked_out_at: "2026-12-01T13:30:00Z", created_by: null },
@@ -57,6 +59,18 @@ const DATA: Record<string, unknown[]> = {
     { work_date: "2026-12-01", staff_id: BOOM_S, therapist_id: null, plan: "off" },
     { work_date: "2026-12-02", staff_id: KEE, therapist_id: null, plan: "off" },
     { work_date: "2026-12-02", staff_id: null, therapist_id: PAT_T, plan: "leave" },
+    // ม.ค. 2570 — ครบทุกประเภทเพื่อให้ตารางเรนเดอร์ทุกสี
+    { work_date: "2027-01-13", staff_id: KEE, therapist_id: null, plan: "holiday_comp" },
+    { work_date: "2027-01-20", staff_id: KEE, therapist_id: null, plan: "holiday_comp" },
+    { work_date: "2027-01-06", staff_id: BOOM_S, therapist_id: null, plan: "personal" },
+    { work_date: "2027-01-07", staff_id: BOOM_S, therapist_id: null, plan: "sick" },
+    { work_date: "2027-01-08", staff_id: LAM, therapist_id: null, plan: "vacation" },
+  ],
+  v_leave_balance: [
+    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 2, comp_remaining: 11, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 4, personal_unpaid_days: 1, sick_used: 2, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5863, vac_payout_baht: 0 },
+    { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 6500, vac_payout_baht: 0 },
+    // ป้าลำดวนเริ่ม 12 พ.ย. 69 — ปี 2570 ยังทำงานไม่ครบ 1 ปีตอนต้นปี สิทธิ์พักร้อนจึงเป็น 0
+    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, started_on: "2026-11-12", probation_until: "2027-03-11", comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5200, vac_payout_baht: 0 },
   ],
   v_overtime: [
     { id: "ot-1", work_date: "2026-12-01", staff_id: KEE, staff_name: "กี้ รีเซฟชั่น", status: "approved", amount: 100, requested_by: null, note: null, decided_by: null },
@@ -83,9 +97,9 @@ const DATA: Record<string, unknown[]> = {
     { work_date: "2026-11-10", therapist_id: PAT_T, sessions: 3, total_commission: 700, request_fee: 100, guarantee_amount: 0, total_income: 800, status: "ok" },
   ],
   v_staff_month: [
-    { staff_id: KEE, therapist_id: null, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 16000, month_base_salary: 16000, daily_rate: 533, net_salary: 16000, salary_deduction: 0, commission: 0, ot_amount: 200, ot_days: 2, package_commission: 300, package_topups: 2, therapist_days: 0, reception_days: 24, guarantee_days: 0, shares_package_pool: true, started_on: null, total_income: 16500 },
-    { staff_id: BOOM_S, therapist_id: BOOM_T, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 15000, month_base_salary: 15000, daily_rate: 500, net_salary: 13500, salary_deduction: 1500, commission: 1600, ot_amount: 100, ot_days: 1, package_commission: 300, package_topups: 1, therapist_days: 3, reception_days: 2, guarantee_days: 1, shares_package_pool: true, started_on: null, total_income: 15500 },
-    { staff_id: LAM, therapist_id: null, name: "ป้าลำดวน", role: "แม่บ้าน", month: "2026-12-01", base_salary: 12000, month_base_salary: 12000, daily_rate: 400, net_salary: 12000, salary_deduction: 0, commission: 0, ot_amount: 0, ot_days: 0, package_commission: 0, package_topups: 0, therapist_days: 0, reception_days: 3, guarantee_days: 0, shares_package_pool: false, started_on: "2026-11-12", total_income: 12000 },
+    { staff_id: KEE, therapist_id: null, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 16000, month_base_salary: 16000, daily_rate: 533, net_salary: 16000, salary_deduction: 0, commission: 0, ot_amount: 200, ot_days: 2, package_commission: 300, package_topups: 2, therapist_days: 0, unpaid_leave_days: 0, unpaid_leave_deduction: 0, reception_days: 24, guarantee_days: 0, shares_package_pool: true, started_on: null, total_income: 16500 },
+    { staff_id: BOOM_S, therapist_id: BOOM_T, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", month: "2026-12-01", base_salary: 15000, month_base_salary: 15000, daily_rate: 500, net_salary: 13500, salary_deduction: 1500, commission: 1600, ot_amount: 100, ot_days: 1, package_commission: 300, package_topups: 1, therapist_days: 3, unpaid_leave_days: 0, unpaid_leave_deduction: 0, reception_days: 2, guarantee_days: 1, shares_package_pool: true, started_on: null, total_income: 15500 },
+    { staff_id: LAM, therapist_id: null, name: "ป้าลำดวน", role: "แม่บ้าน", month: "2026-12-01", base_salary: 12000, month_base_salary: 12000, daily_rate: 400, net_salary: 11200, salary_deduction: 0, commission: 0, ot_amount: 0, ot_days: 0, package_commission: 0, package_topups: 0, therapist_days: 0, unpaid_leave_days: 2, unpaid_leave_deduction: 800, reception_days: 3, guarantee_days: 0, shares_package_pool: false, started_on: "2026-11-12", total_income: 11200 },
   ],
   staff_pay: [
     { staff_id: KEE, base_salary: 16000 },
@@ -158,6 +172,10 @@ function fakeClient() {
 
 let role = "admin"
 
+// หน้า /settings มีฟอร์มที่เป็น client component และ import server action มา
+// ซึ่งลากเอา @/lib/line (import "server-only") เข้ามาในกราฟโมดูลแบนของ vitest
+// ของจริงไม่พังเพราะ "use server" กันขอบให้ — ที่นี่จึงปิดปากมันแทน
+vi.mock("server-only", () => ({}))
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => fakeClient() }))
 vi.mock("@/lib/auth", () => ({ getMyProfile: async () => ({ id: "u1", role }) }))
 vi.mock("next/navigation", () => ({
@@ -167,6 +185,10 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NOT_FOUND")
   },
+  // หน้า /shifts มีตารางที่เป็น client component และเรียก useRouter ตอนเรนเดอร์
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/",
 }))
 
 async function renderPage(
@@ -182,9 +204,19 @@ const attendancePage = (month?: string) =>
   renderPage(import("../app/(app)/attendance/page"), {
     searchParams: Promise.resolve(month ? { month } : {}),
   })
+const shiftsPage = (month?: string) =>
+  renderPage(import("../app/(app)/shifts/page"), {
+    searchParams: Promise.resolve(month ? { month } : {}),
+  })
 const teamPage = (from?: string, to?: string) =>
   renderPage(import("../app/(app)/team/page"), {
     searchParams: Promise.resolve(from ? { from, to } : {}),
+  })
+const settingsPage = () => renderPage(import("../app/(app)/settings/page"), {})
+const staffPage = (id: string, month = "2026-12-01") =>
+  renderPage(import("../app/(app)/team/[id]/page"), {
+    params: Promise.resolve({ id }),
+    searchParams: Promise.resolve({ month }),
   })
 const therapistPage = (id: string, month = "2026-12-01") =>
   renderPage(import("../app/(app)/team/therapist/[id]/page"), {
@@ -254,6 +286,66 @@ describe("หน้าตารางเข้างาน /attendance", () => {
   })
 })
 
+describe("หน้าจัดวันหยุด /shifts", () => {
+  it("เรนเดอร์ได้ และโชว์ทั้งหมอและพนักงาน", async () => {
+    const html = await shiftsPage("2026-12")
+    expect(html).toContain("จัดวันหยุดล่วงหน้า")
+    expect(html).toContain("กี้ รีเซฟชั่น")
+    expect(html).toContain("ป้าลำดวน")
+    expect(html).toContain("โจโจ้")
+  })
+
+  it("ปี 2569 ยังไม่มีสิทธิ์ — ต้องไม่โชว์การ์ดสรุป", async () => {
+    const html = await shiftsPage("2026-12")
+    expect(html).not.toContain("สิทธิ์การลา ปี")
+  })
+
+  it("ปี 2570 โชว์ยอดคงเหลือทุกสิทธิ์ และยอดที่ต้องกันไว้จ่ายคืน", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("สิทธิ์การลา ปี 2570")
+    // ชดเชยรายคนข้างชื่อ: ใช้ไป 2 จาก 13
+    expect(html).toContain("ชด 2/13")
+    // รวมจ่ายคืนสิ้นปี = 5,863 + 6,500 + 5,200
+    expect(html).toContain("17,563")
+  })
+
+  it("คนที่ยังทำงานไม่ครบ 1 ปี ต้องขึ้นว่ายังไม่มีสิทธิ์พักร้อน ไม่ใช่เลข 0", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("ยังไม่ครบ 1 ปี")
+  })
+
+  it("คนที่ยังไม่ได้กรอกวันเริ่มงาน ต้องเตือนให้เห็น ไม่ใช่เงียบแล้วให้สิทธิ์ 0", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("ไม่มีวันเริ่มงาน")
+    expect(html).toContain("ยังไม่ได้กรอกวันเริ่มงาน")
+  })
+
+  it("คนที่ยังทดลองงานอยู่ ต้องขึ้นวันที่พ้นทดลองงานข้างชื่อ", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("ทดลองงานถึง 11/03")
+  })
+
+  it("ลากิจที่เกิน 3 วัน ต้องโชว์ส่วนที่ไม่ได้ค่าจ้างให้เห็น", async () => {
+    const html = await shiftsPage("2027-01")
+    // กี้ใช้ลากิจ 4 วัน = ได้ค่าจ้าง 3 เกินมา 1
+    expect(html).toContain("4/3")
+    expect(html).toContain("เกินไม่ได้ค่าจ้าง")
+  })
+
+  it("แผนทุกประเภทขึ้นช่องของตัวเองในตาราง", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain(">ชด<")
+    expect(html).toContain(">กิจ<")
+    expect(html).toContain(">ป่วย<")
+    expect(html).toContain(">พัก<")
+  })
+
+  it("บัญชีพนักงานทั่วไปเข้าไม่ได้", async () => {
+    role = "staff"
+    await expect(shiftsPage("2026-12")).rejects.toThrow("REDIRECT /")
+  })
+})
+
 describe("หน้าทีมงาน /team", () => {
   it("เรนเดอร์ได้ และโชว์รวมรับจริงรายคนของเดือนนั้น", async () => {
     const html = await teamPage()
@@ -261,7 +353,8 @@ describe("หน้าทีมงาน /team", () => {
     expect(html).toContain("รวมรับจริง")
     expect(html).toContain("16,500")
     expect(html).toContain("15,500")
-    expect(html).toContain("12,000")
+    // ป้าลำดวนลาระหว่างทดลองงาน 2 วัน → 12,000 − 800 = 11,200
+    expect(html).toContain("11,200")
   })
 
   it("ชื่อหมอกดได้ · หมอที่เป็นพนักงานด้วยลิงก์ไปหน้าฝั่งพนักงาน", async () => {
@@ -291,6 +384,77 @@ describe("หน้าทีมงาน /team", () => {
     const html = await teamPage()
     expect(html).toContain("รวมรับจริง")
     expect(html).not.toContain("เงินเดือนตั้งต้นพนักงานประจำ")
+  })
+})
+
+describe("หน้าตั้งค่า /settings — แท็บคนในทีม", () => {
+  it("เปิดมาเจอแท็บคนในทีมก่อน พร้อมปุ่มเพิ่มคน", async () => {
+    const html = await settingsPage()
+    expect(html).toContain("เพิ่มคนเข้าทีม")
+    expect(html).toContain("ป้าลำดวน")
+    expect(html).toContain("กี้ รีเซฟชั่น")
+  })
+
+  it("คนที่ยังไม่มีวันเริ่มงาน ต้องขึ้นแถบเตือนพร้อมชื่อ", async () => {
+    const html = await settingsPage()
+    expect(html).toContain("ยังไม่ได้กรอกวันเริ่มงาน")
+    expect(html).toContain("คนเก่าไม่มีวันเริ่ม")
+  })
+
+  it("คนลาออกแล้วต้องไม่ถูกไล่ตามเรื่องข้อมูลไม่ครบ", async () => {
+    const html = await settingsPage()
+    const warn = html.slice(html.indexOf("ยังไม่ได้กรอกวันเริ่มงาน"))
+    expect(warn.slice(0, 500)).not.toContain("เค้ก")
+  })
+
+  it("คนที่ยังทดลองงานอยู่ ต้องติดป้ายบอกวันพ้นทดลองงาน", async () => {
+    // ป้าลำดวนเริ่ม 12 พ.ย. 69 → พ้น 11 มี.ค. 70
+    const html = await settingsPage()
+    expect(html).toContain("ทดลองงานถึง 11 มี.ค. 2570")
+  })
+
+  it("คนที่ลงนวดเองด้วยต้องติดป้ายให้เห็น ไม่ต้องไปเปิดอีกแท็บ", async () => {
+    expect(await settingsPage()).toContain("ลงนวดด้วย")
+  })
+
+  it("ผู้จัดการต้องเห็นว่าช่องเงินเดือนไม่ใช่ของตัวเอง", async () => {
+    role = "manager"
+    try {
+      expect(await settingsPage()).toContain("รอเจ้าของร้านใส่ให้")
+    } finally {
+      role = "admin"
+    }
+  })
+
+  it("อ่าน staff_pay ไม่ได้ (RLS ปิด) ต้องยังเรนเดอร์รายชื่อได้ ไม่ใช่ทั้งหน้าพัง", async () => {
+    empty = new Set(["staff_pay"])
+    try {
+      expect(await settingsPage()).toContain("ป้าลำดวน")
+    } finally {
+      empty = new Set()
+    }
+  })
+})
+
+describe("หน้ารายได้รายคนของพนักงาน /team/[id]", () => {
+  it("คนที่ลาระหว่างทดลองงาน ต้องโชว์บรรทัดหักเงินแยกจากหักวันไปเป็นหมอ", async () => {
+    const html = await staffPage(LAM)
+    expect(html).toContain("หักวันลาระหว่างทดลองงาน")
+    expect(html).toContain("2 วัน")
+    expect(html).toContain("800")
+    // เงินเดือนหลังหัก 12,000 − 800
+    expect(html).toContain("11,200")
+  })
+
+  it("คนที่ไม่มีวันลาที่ถูกหัก ต้องไม่โชว์บรรทัดนั้นเลย", async () => {
+    const html = await staffPage(KEE)
+    expect(html).not.toContain("หักวันลาระหว่างทดลองงาน")
+  })
+
+  it("หักวันที่ไปเป็นหมอยังคิดแยกกันกับวันลา", async () => {
+    const html = await staffPage(BOOM_S)
+    expect(html).toContain("หักวันที่ไปเป็นหมอ")
+    expect(html).not.toContain("หักวันลาระหว่างทดลองงาน")
   })
 })
 
