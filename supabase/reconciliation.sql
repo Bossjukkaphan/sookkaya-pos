@@ -19,6 +19,12 @@ with expected(check_name, expected_value) as (values
   -- ช่อง "รายได้ Recognize" ในชีทบันทึกขายเว้นว่างไว้ ทั้งที่รับเงินจริงผ่าน QR
   -- เป็นช่องโหว่ของสูตรใน Excel ไม่ใช่การตัดสินใจทางบัญชี — ฐานข้อมูลถูกกว่า
   ('net_revenue_2026_07_partial', 232337),
+  -- วิวที่คนยังไม่ล็อกอิน (anon) อ่านได้ ทั้งที่ข้างในไม่เคารพ RLS = ข้อมูลรั่ว
+  -- เจอจริง 23 ธ.ค. 69: v_leave_balance ลืมใส่ security_invoker ตอนสร้าง
+  -- แล้ว Supabase ให้สิทธิ์ anon มาเองโดยปริยาย ชื่อพนักงานกับวันเริ่มงานจึงหลุด
+  -- ออกไปให้คนที่ไม่ได้ล็อกอินอ่านได้ (คีย์ anon อยู่ใน bundle ของเบราว์เซอร์)
+  -- ข้อนี้กันทุกวิวในอนาคต ไม่ใช่แค่ตัวที่เจอ
+  ('views_readable_by_anon_without_rls', 0),
   ('member_credit_used',  209410),
   -- ยอดตัดเครดิตที่ไม่มีก้อนเติมเงินรองรับ = คีย์ผิดใบลูกค้า (เคยเจอ 1,300 บาทของ "เดียร์"
   -- ที่ควรเป็นของ "เดียร์22" แก้แล้ว 2026-08-11) ต้องเป็นศูนย์เสมอ
@@ -929,6 +935,17 @@ actual(check_name, actual_value) as (
     and a.sale_time < b.sale_time + make_interval(mins => coalesce(sb.duration_min, 60))
     and b.sale_time < a.sale_time + make_interval(mins => coalesce(sa.duration_min, 60))
 
+  union all
+  -- วิวที่ anon อ่านได้ แต่ไม่ได้ตั้ง security_invoker (จึงรันด้วยสิทธิ์เจ้าของ ข้าม RLS)
+  -- ยกเว้นวิวที่ตั้งใจเปิดสาธารณะจริง ๆ และตั้ง security_invoker ไว้แล้ว
+  select 'views_readable_by_anon_without_rls', count(*)
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public'
+    and c.relkind = 'v'
+    and has_table_privilege('anon', c.oid, 'SELECT')
+    and coalesce((select option_value from pg_options_to_table(c.reloptions)
+                   where option_name = 'security_invoker'), 'off') not in ('true', 'on')
   union all
   -- รายจ่ายที่คีย์มือแล้วหน้าตาเหมือนค่าธรรมเนียมบัตร = ถูกหักสองรอบ
   select 'card_fee_double_recorded', count(*)
