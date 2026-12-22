@@ -182,7 +182,7 @@ export function ShiftGrid({
                     >
                       {" "}
                       · กิจ {b.personal_used ?? 0}/{b.personal_paid_days}
-                      {(b.personal_unpaid_days ?? 0) > 0 && " (เกินไม่ได้ค่าจ้าง)"}
+                      {(b.personal_unpaid_days ?? 0) > 0 && " (เกิน)"}
                     </span>
                   </span>
                 )
@@ -297,7 +297,6 @@ export function ShiftGrid({
         ช่องว่าง = ทำงานปกติ · เทา &quot;หยุด&quot; = หยุดประจำสัปดาห์ · ฟ้า &quot;ชด&quot; = วันหยุดชดเชย ·
         ส้ม &quot;กิจ&quot; = ลากิจ · ชมพู &quot;ป่วย&quot; = ลาป่วย · ม่วง &quot;พัก&quot; = ลาพักร้อน · กรอบม่วง = วันนี้
         <br />
-        ชดเชยกับลากิจรวมกันไม่เกิน 2 วัน/เดือน · ลาป่วยไม่มีเพดาน · หมอนวดมีแค่หยุดกับลา
       </p>
     </div>
   )
