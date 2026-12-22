@@ -25,6 +25,10 @@ with expected(check_name, expected_value) as (values
   -- ออกไปให้คนที่ไม่ได้ล็อกอินอ่านได้ (คีย์ anon อยู่ใน bundle ของเบราว์เซอร์)
   -- ข้อนี้กันทุกวิวในอนาคต ไม่ใช่แค่ตัวที่เจอ
   ('views_readable_by_anon_without_rls', 0),
+  -- ประกาศกติกาการลาสัญญาว่าช่วงปีใหม่กับสงกรานต์ลงวันหยุดชดเชยไม่ได้
+  -- ถ้าแถวช่วงห้ามหายไป ระบบจะกลับไปรับบันทึกเงียบ ๆ โดยไม่มีใครรู้
+  ('leave_blackout_rules_missing', 0),
+  ('blackout_table_readable_by_anon', 0),
   ('member_credit_used',  209410),
   -- ยอดตัดเครดิตที่ไม่มีก้อนเติมเงินรองรับ = คีย์ผิดใบลูกค้า (เคยเจอ 1,300 บาทของ "เดียร์"
   -- ที่ควรเป็นของ "เดียร์22" แก้แล้ว 2026-08-11) ต้องเป็นศูนย์เสมอ
@@ -946,6 +950,14 @@ actual(check_name, actual_value) as (
     and has_table_privilege('anon', c.oid, 'SELECT')
     and coalesce((select option_value from pg_options_to_table(c.reloptions)
                    where option_name = 'security_invoker'), 'off') not in ('true', 'on')
+  union all
+  -- ช่วงห้ามลงวันหยุดชดเชย ต้องมีอย่างน้อย 2 ช่วง (ปีใหม่ + สงกรานต์) ตามประกาศ
+  select 'leave_blackout_rules_missing',
+         greatest(0, 2 - (select count(*) from public.leave_blackout_periods where is_active))
+  union all
+  select 'blackout_table_readable_by_anon',
+         case when has_table_privilege('anon', 'public.leave_blackout_periods', 'SELECT')
+              then 1 else 0 end
   union all
   -- รายจ่ายที่คีย์มือแล้วหน้าตาเหมือนค่าธรรมเนียมบัตร = ถูกหักสองรอบ
   select 'card_fee_double_recorded', count(*)
