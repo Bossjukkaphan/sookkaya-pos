@@ -1768,6 +1768,33 @@ export type Database = {
         }
         Relationships: []
       }
+      leave_blackout_periods: {
+        Row: {
+          id: string
+          label: string
+          from_md: string
+          to_md: string
+          is_active: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          label: string
+          from_md: string
+          to_md: string
+          is_active?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          label?: string
+          from_md?: string
+          to_md?: string
+          is_active?: boolean
+          created_at?: string
+        }
+        Relationships: []
+      }
       shift_plans: {
         Row: {
           created_at: string
