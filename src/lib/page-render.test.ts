@@ -67,10 +67,10 @@ const DATA: Record<string, unknown[]> = {
     { work_date: "2027-01-08", staff_id: LAM, therapist_id: null, plan: "vacation" },
   ],
   v_leave_balance: [
-    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 2, comp_remaining: 11, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 4, personal_unpaid_days: 1, sick_used: 2, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5863, vac_payout_baht: 0 },
+    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 2, comp_remaining: 11, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 4, personal_unpaid_days: 1, sick_used: 2, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5863, vac_payout_baht: 1066 },
     { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 6500, vac_payout_baht: 0 },
     // ป้าลำดวนเริ่ม 12 พ.ย. 69 — ปี 2570 ยังทำงานไม่ครบ 1 ปีตอนต้นปี สิทธิ์พักร้อนจึงเป็น 0
-    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, started_on: "2026-11-12", probation_until: "2027-03-11", comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5200, vac_payout_baht: 0 },
+    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, started_on: "2026-11-12", probation_until: "2027-03-11", comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5200, vac_payout_baht: 400 },
   ],
   v_overtime: [
     { id: "ot-1", work_date: "2026-12-01", staff_id: KEE, staff_name: "กี้ รีเซฟชั่น", status: "approved", amount: 100, requested_by: null, note: null, decided_by: null },
@@ -300,13 +300,28 @@ describe("หน้าจัดวันหยุด /shifts", () => {
     expect(html).not.toContain("สิทธิ์การลา ปี")
   })
 
-  it("ปี 2570 โชว์ยอดคงเหลือทุกสิทธิ์ และยอดที่ต้องกันไว้จ่ายคืน", async () => {
+  it("ปี 2570 โชว์ยอดคงเหลือทุกสิทธิ์ และยอดพักร้อนค้างที่ต้องจ่ายตอนลาออก", async () => {
     const html = await shiftsPage("2027-01")
     expect(html).toContain("สิทธิ์การลา ปี 2570")
     // ชดเชยรายคนข้างชื่อ: ใช้ไป 2 จาก 13
     expect(html).toContain("ชด 2/13")
-    // รวมจ่ายคืนสิ้นปี = 5,863 + 6,500 + 5,200
-    expect(html).toContain("17,563")
+    // พักร้อนค้างรายคน และยอดรวม 1,066 + 0 + 400 (ม.67 ต้องจ่ายตอนเลิกจ้าง)
+    expect(html).toContain("1,066")
+    expect(html).toContain("1,466")
+  })
+
+  it("ห้ามสัญญาจ่ายคืนวันหยุดชดเชยสิ้นปี เจ้าของร้านตัดข้อนี้ออกแล้ว 22 ธ.ค. 69", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).not.toContain("จ่ายคืนสิ้นปี")
+    expect(html).not.toContain("จ่ายเป็นเงินตอนสิ้นปี")
+    // 17,563 = ยอดกันไว้จ่ายคืนชดเชยของเดิม ต้องไม่โผล่ที่ไหนอีก
+    expect(html).not.toContain("17,563")
+  })
+
+  it("ห้ามประกาศเพดานลาป่วยเป็นจำนวนวัน และห้ามขัดกับคำอธิบายสีในหน้าเดียวกัน", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).not.toContain("30 วันทำงาน")
+    expect(html).toContain("ลาป่วยไม่มีเพดาน")
   })
 
   it("คนที่ยังทำงานไม่ครบ 1 ปี ต้องขึ้นว่ายังไม่มีสิทธิ์พักร้อน ไม่ใช่เลข 0", async () => {

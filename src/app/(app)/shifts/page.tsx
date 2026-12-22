@@ -109,8 +109,11 @@ export default async function ShiftsPage({
         <div className="overflow-x-auto rounded-lg border bg-white p-3">
           <h2 className="text-sm font-semibold">สิทธิ์การลา ปี {y + 543}</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            ใช้กับพนักงานเงินเดือนเท่านั้น · วันหยุดชดเชยใช้ไม่หมด ร้านจ่ายเป็นเงินตอนสิ้นปี ·
-            พักร้อนใช้ไม่หมด จ่ายคืนตอนลาออก
+            {/* เจ้าของร้านตัดสิน 22 ธ.ค. 69: วันหยุดชดเชยใช้ไม่หมดไม่จ่ายคืนเป็นเงิน
+                ประกาศฉบับรวมตัดข้อนั้นออกแล้ว หน้านี้จึงต้องไม่โชว์ยอดกันไว้ด้วย
+                ส่วนพักร้อนค้างยังต้องจ่ายตอนออก เป็นข้อบังคับตาม พ.ร.บ.คุ้มครองแรงงาน ม.67
+                ไม่ใช่นโยบายที่ร้านเลือกได้ */}
+            ใช้กับพนักงานเงินเดือนเท่านั้น · พักร้อนที่ใช้ไม่หมดต้องจ่ายคืนตอนลาออก (กฎหมาย ม.67)
           </p>
           <table className="mt-2 w-full min-w-150 text-sm">
             <thead>
@@ -120,8 +123,7 @@ export default async function ShiftsPage({
                 <th className="py-1 text-right font-normal">พักร้อน</th>
                 <th className="py-1 text-right font-normal">ลากิจ</th>
                 <th className="py-1 text-right font-normal">ลาป่วย</th>
-                <th className="py-1 text-right font-normal">จ่ายคืนสิ้นปี</th>
-                <th className="py-1 text-right font-normal">ค้างถ้าลาออก</th>
+                <th className="py-1 text-right font-normal">พักร้อนค้าง (จ่ายตอนออก)</th>
               </tr>
             </thead>
             <tbody>
@@ -147,9 +149,6 @@ export default async function ShiftsPage({
                     {(b.personal_unpaid_days ?? 0) > 0 && ` +${b.personal_unpaid_days}`}
                   </td>
                   <td className="py-1 text-right text-slate-600">{b.sick_used}</td>
-                  <td className="py-1 text-right">
-                    {formatBaht(Number(b.comp_payout_baht ?? 0))} ฿
-                  </td>
                   <td className="py-1 text-right text-slate-600">
                     {formatBaht(Number(b.vac_payout_baht ?? 0))} ฿
                   </td>
@@ -160,18 +159,18 @@ export default async function ShiftsPage({
                   รวมที่ต้องกันไว้
                 </td>
                 <td className="py-1 text-right">
-                  {formatBaht(balances!.reduce((n, b) => n + Number(b.comp_payout_baht ?? 0), 0))} ฿
-                </td>
-                <td className="py-1 text-right">
                   {formatBaht(balances!.reduce((n, b) => n + Number(b.vac_payout_baht ?? 0), 0))} ฿
                 </td>
               </tr>
             </tbody>
           </table>
           <p className="mt-2 text-xs text-slate-400">
+            {/* ไม่ประกาศเพดานลาป่วยเป็นจำนวนวัน ตามที่เจ้าของร้านสั่ง 22 ธ.ค. 69
+                (ของเดิมเขียน "ไม่เกิน 30 วันทำงาน/ปี" ซึ่งขัดกับคำอธิบายสีเหนือตาราง
+                ที่เขียนว่าลาป่วยไม่มีเพดาน — หน้าเดียวกันพูดคนละอย่าง) */}
             ลากิจ: 3 วันแรกของปีได้ค่าจ้าง เลขที่ขึ้นสีแดงคือส่วนที่เกินและไม่ได้ค่าจ้าง ·
-            ลาป่วยได้ค่าจ้างไม่เกิน 30 วันทำงาน/ปี · ระหว่างทดลองงานใช้วันหยุดชดเชยกับลากิจไม่ได้
-            (สิทธิ์ยังสะสมไว้)
+            ลาป่วยนับไว้ดูอย่างเดียว ไม่มีเพดาน · หมอนวดลาป่วยไม่มีค่ามือของวันนั้นอยู่แล้ว ·
+            ระหว่างทดลองงานใช้วันหยุดชดเชยกับลากิจไม่ได้ (สิทธิ์ยังสะสมไว้)
             {balances!.some((b) => !b.started_on) && (
               <span className="mt-1 block text-red-600">
                 ⚠ มีพนักงานที่ยังไม่ได้กรอกวันเริ่มงาน — สิทธิ์พักร้อนจะยังไม่ขึ้นจนกว่าจะกรอก
