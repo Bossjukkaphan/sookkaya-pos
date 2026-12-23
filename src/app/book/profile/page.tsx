@@ -131,15 +131,16 @@ function BillCard({ b }: { b: UsageBill }) {
         {b.services.join(" / ")}
         {b.services.length > 1 && ` (${b.services.length} รายการ)`}
       </p>
-      {/* ป้ายเฉพาะบิลที่ตัดเครดิตสมาชิก — วิธีจ่ายอื่นไม่ต้องติดป้าย */}
+      {/* ป้ายเฉพาะบิลที่ตัดเครดิตสมาชิก — วิธีจ่ายอื่นไม่ต้องติดป้าย
+          เคยโชว์ "เหลือเครดิต X฿" ต่อท้ายด้วย แต่ยอดนั้นบันทึกตามลำดับที่ร้านคีย์บิล
+          ส่วนลิสต์นี้เรียงตามเวลานัดบนบิล สองลำดับสวนกันได้ (คุณบอส 7 ธ.ค. 69:
+          ร้านคีย์บิลของ 15:55 ก่อนบิลของ 14:55 บรรทัดบนเลยโชว์ยอดมากกว่าบรรทัดล่าง
+          อ่านแล้วเหมือนเครดิตงอก) ยอดคงเหลือจึงอยู่ที่การ์ดด้านบนที่เดียว */}
       {b.creditUsed > 0 && (
         <div className="mt-1 flex items-center justify-between text-xs">
           <span className="rounded-full bg-amber-50 px-2 py-0.5 font-medium text-amber-700">
             ใช้เครดิตเมมเบอร์
           </span>
-          {b.creditAfter !== null && (
-            <span className="text-slate-500">เหลือเครดิต {formatBaht(b.creditAfter)}฿</span>
-          )}
         </div>
       )}
     </div>
@@ -294,7 +295,12 @@ export default function ProfilePage() {
                     key={i}
                     className={pk.status === "active" ? "opacity-90" : "opacity-60"}
                   >
-                    🏅 {pk.tier} · เหลือ {formatBaht(pk.remaining)}฿ ·{" "}
+                    🏅 {pk.tier}
+                    {/* ระดับเดียวกันหลายใบจะอ่านไม่ออกว่าใบไหนเป็นใบไหน ถ้าไม่บอกวันที่เติม */}
+                    {pk.topupDate && (
+                      <span className="opacity-75"> (เติม {formatThaiDate(pk.topupDate)})</span>
+                    )}{" "}
+                    · เหลือ {formatBaht(pk.remaining)}฿ ·{" "}
                     {pk.status === "active"
                       ? `ใช้ได้ถึง ${formatThaiDate(pk.expiryDate)}`
                       : pk.status === "inactive"
