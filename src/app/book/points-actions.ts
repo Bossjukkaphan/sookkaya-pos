@@ -294,8 +294,6 @@ export type UsageBill = {
   payment: string
   /** เครดิตสมาชิกที่ตัดในบิลนี้ (รวมโบนัส) — 0 = จ่ายช่องทางอื่น */
   creditUsed: number
-  /** เครดิตคงเหลือหลังบิลนี้ (เฉพาะบิลที่ตัดเครดิต) */
-  creditAfter: number | null
 }
 
 export type MyProfileData =
@@ -320,6 +318,8 @@ export type MyProfileData =
         usableBalance: number
         /** แพ็กเกจรายใบ เรียงใกล้หมดอายุก่อน */
         packages: {
+          /** วันที่เติมใบนั้น — แยกใบที่ระดับเดียวกันออกจากกันบนการ์ด */
+          topupDate: string | null
           tier: string
           expiryDate: string
           remaining: number
@@ -375,7 +375,7 @@ export async function getMyProfile(idToken: string): Promise<MyProfileData> {
       db
         .from("sales")
         .select(
-          "id, bill_id, sale_date, sale_time, service_name, net_amount, payment_method, credit_used, bonus_used, credit_after"
+          "id, bill_id, sale_date, sale_time, service_name, net_amount, payment_method, credit_used, bonus_used"
         )
         .eq("customer_id", customerId)
         .order("sale_date", { ascending: false })
@@ -387,7 +387,7 @@ export async function getMyProfile(idToken: string): Promise<MyProfileData> {
   // แพ็กเกจรายใบ — ลูกค้าเห็นเองว่าใบไหนเหลือเท่าไหร่ หมดอายุเมื่อไหร่ (ใบหมดอายุโชว์จาง)
   const { data: topupRows } = await db
     .from("v_topup_balances")
-    .select("tier, expiry_date, remaining, status")
+    .select("topup_date, tier, expiry_date, remaining, status")
     .eq("customer_id", customerId)
     .gt("remaining", 0)
     .order("expiry_date")
@@ -402,9 +402,6 @@ export async function getMyProfile(idToken: string): Promise<MyProfileData> {
       row.services.push(s.service_name ?? "บริการ")
       row.total += s.net_amount ?? 0
       row.creditUsed += creditUsed
-      if (s.credit_after !== null && (row.creditAfter === null || s.credit_after < row.creditAfter)) {
-        row.creditAfter = s.credit_after
-      }
     } else {
       bills.set(key, {
         key,
@@ -414,7 +411,6 @@ export async function getMyProfile(idToken: string): Promise<MyProfileData> {
         total: s.net_amount ?? 0,
         payment: PAY_LABEL[s.payment_method] ?? s.payment_method,
         creditUsed,
-        creditAfter: s.credit_after,
       })
     }
   }
@@ -436,6 +432,7 @@ export async function getMyProfile(idToken: string): Promise<MyProfileData> {
       creditExpired: balance?.credit_expired ?? false,
       usableBalance: balance?.usable_balance ?? 0,
       packages: (topupRows ?? []).map((t) => ({
+        topupDate: t.topup_date ? String(t.topup_date) : null,
         tier: String(t.tier ?? ""),
         expiryDate: String(t.expiry_date ?? ""),
         remaining: Number(t.remaining ?? 0),
