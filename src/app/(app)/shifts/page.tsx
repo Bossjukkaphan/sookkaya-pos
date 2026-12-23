@@ -29,6 +29,11 @@ export default async function ShiftsPage({
   const profile = await getMyProfile()
   if (!profile || !["admin", "manager"].includes(profile.role)) redirect("/")
 
+  // ยอดพักร้อนค้างเป็นบาท อนุมานเงินเดือนย้อนกลับได้ และบัญชีผู้จัดการใช้ร่วมกัน
+  // ทั้งร้าน เจ้าของร้านจึงสั่งให้ซ่อน (23 ธ.ค. 69) — ตรงกับที่ staff_pay
+  // ให้ admin เท่านั้นแก้ไขอยู่แล้ว
+  const isAdmin = profile.role === "admin"
+
   const params = await searchParams
   const today = todayInShopTz()
   const month = /^\d{4}-\d{2}$/.test(params.month ?? "") ? params.month! : today.slice(0, 7)
@@ -118,7 +123,9 @@ export default async function ShiftsPage({
                 <th className="py-1 text-right font-normal">พักร้อน</th>
                 <th className="py-1 text-right font-normal">ลากิจ</th>
                 <th className="py-1 text-right font-normal">ลาป่วย</th>
-                <th className="py-1 text-right font-normal">พักร้อนค้าง (จ่ายตอนออก)</th>
+                {isAdmin && (
+                  <th className="py-1 text-right font-normal">พักร้อนค้าง (จ่ายตอนออก)</th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -144,19 +151,23 @@ export default async function ShiftsPage({
                     {(b.personal_unpaid_days ?? 0) > 0 && ` +${b.personal_unpaid_days}`}
                   </td>
                   <td className="py-1 text-right text-slate-600">{b.sick_used}</td>
-                  <td className="py-1 text-right text-slate-600">
-                    {formatBaht(Number(b.vac_payout_baht ?? 0))} ฿
-                  </td>
+                  {isAdmin && (
+                    <td className="py-1 text-right text-slate-600">
+                      {formatBaht(Number(b.vac_payout_baht ?? 0))} ฿
+                    </td>
+                  )}
                 </tr>
               ))}
-              <tr className="border-t-2 font-semibold">
-                <td className="py-1" colSpan={5}>
-                  รวมที่ต้องกันไว้
-                </td>
-                <td className="py-1 text-right">
-                  {formatBaht(balances!.reduce((n, b) => n + Number(b.vac_payout_baht ?? 0), 0))} ฿
-                </td>
-              </tr>
+              {isAdmin && (
+                <tr className="border-t-2 font-semibold">
+                  <td className="py-1" colSpan={5}>
+                    รวมที่ต้องกันไว้
+                  </td>
+                  <td className="py-1 text-right">
+                    {formatBaht(balances!.reduce((n, b) => n + Number(b.vac_payout_baht ?? 0), 0))} ฿
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
           <p className="mt-2 text-xs text-slate-400">

@@ -117,8 +117,10 @@ export function ShiftGrid({
         kind === "therapist" ? { therapistId: person.id } : { staffId: person.id },
         next
       )
-      if (r.ok) router.refresh()
-      else toast.error(r.error)
+      if (r.ok) {
+        if (r.notice) toast.warning(r.notice)
+        router.refresh()
+      } else toast.error(r.error)
       setBusyCell(null)
     })
   }

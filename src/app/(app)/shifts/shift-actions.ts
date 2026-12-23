@@ -4,8 +4,10 @@ import { revalidatePath } from "next/cache"
 
 import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
+import { todayInShopTz } from "@/lib/datetime"
+import { shortNoticeWarning } from "@/lib/leave-notice"
 
-type Result = { ok: true } | { ok: false; error: string }
+type Result = { ok: true; notice?: string } | { ok: false; error: string }
 
 /** ประเภทแผนที่หน้าจอตั้งได้ — ด่านจริงอยู่ที่ทริกเกอร์ในฐานข้อมูล */
 export type PlanKind = "off" | "leave" | "holiday_comp" | "personal" | "sick" | "vacation"
@@ -78,7 +80,8 @@ export async function setShiftPlan(
     if (error && error.code !== "23505") return { ok: false, error: error.message }
   }
   refresh()
-  return { ok: true }
+  // เตือนอย่างเดียว ไม่บล็อก — เคสด่วนต้องบันทึกได้ ไม่งั้นกลายเป็นขาดงาน
+  return { ok: true, notice: shortNoticeWarning(plan, workDate, todayInShopTz()) ?? undefined }
 }
 
 /** คัดลอกแผนของสัปดาห์ก่อนหน้า (7 วันก่อน) มาใส่สัปดาห์เป้าหมาย — เฉพาะช่องที่ยังว่าง */

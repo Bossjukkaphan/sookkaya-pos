@@ -354,6 +354,30 @@ describe("หน้าจัดวันหยุด /shifts", () => {
     expect(html).toContain("ทดลองงานถึง 11/03")
   })
 
+  it("ผู้จัดการต้องไม่เห็นยอดพักร้อนค้างเป็นบาท (บัญชีใช้ร่วมกันทั้งร้าน)", async () => {
+    role = "manager"
+    try {
+      const html = await shiftsPage("2027-01")
+      // ตัวเลขสิทธิ์ยังต้องเห็น ไม่งั้นจัดวันหยุดไม่ได้
+      expect(html).toContain("ชด 2/13")
+      expect(html).toContain("สิทธิ์การลา ปี 2570")
+      // แต่ยอดเงินต้องหายทั้งหัวตาราง ช่อง และแถวรวม
+      expect(html).not.toContain("พักร้อนค้าง")
+      expect(html).not.toContain("1,066")
+      expect(html).not.toContain("1,466")
+      expect(html).not.toContain("รวมที่ต้องกันไว้")
+    } finally {
+      role = "admin"
+    }
+  })
+
+  it("เจ้าของร้านยังเห็นยอดพักร้อนค้างตามเดิม", async () => {
+    const html = await shiftsPage("2027-01")
+    expect(html).toContain("พักร้อนค้าง")
+    expect(html).toContain("1,066")
+    expect(html).toContain("1,466")
+  })
+
   it("ลากิจที่เกินโควตาต้องเห็นว่าเกิน แต่ไม่ต้องอธิบายเรื่องค่าจ้างบนจอ", async () => {
     const html = await shiftsPage("2027-01")
     // กี้ใช้ลากิจ 4 วัน จากโควตา 3 — ต้องเห็นว่าเกิน
