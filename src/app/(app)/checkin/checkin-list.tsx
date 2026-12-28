@@ -21,7 +21,6 @@ const PLAN_LABEL: Record<string, string> = {
   holiday_comp: "🎌 วันหยุดชดเชย (ตามแผน)",
   personal: "📋 ลากิจ (ตามแผน)",
   sick: "🤒 ลาป่วย (ตามแผน)",
-  vacation: "🌴 ลาพักร้อน (ตามแผน)",
 }
 
 type Person = { id: string; name: string; role?: string; is_part_time?: boolean }

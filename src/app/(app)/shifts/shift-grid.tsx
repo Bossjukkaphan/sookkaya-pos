@@ -17,15 +17,10 @@ type LeaveBalance = {
   comp_entitled: number | null
   comp_used: number | null
   comp_remaining: number | null
-  vac_entitled: number | null
-  vac_used: number | null
-  vac_remaining: number | null
   personal_paid_days: number | null
   personal_used: number | null
   personal_unpaid_days: number | null
   sick_used: number | null
-  comp_payout_baht: number | null
-  vac_payout_baht: number | null
 }
 type Plan = {
   work_date: string
@@ -52,14 +47,13 @@ const NEXT_THERAPIST: Record<string, PlanKind | null> = {
   leave: null,
 }
 // เรียงตามความถี่ที่ใช้จริง: หยุดประจำสัปดาห์บ่อยสุด แล้วชดเชย 13 วัน/ปี
-// ลากิจ 3 · ป่วยนาน ๆ ครั้ง · พักร้อน 6 — ของที่ใช้น้อยอยู่ท้าย กดไกลหน่อยได้
+// ลากิจ 3 · ป่วยนาน ๆ ครั้ง — ของที่ใช้น้อยอยู่ท้าย กดไกลหน่อยได้
 const NEXT_STAFF: Record<string, PlanKind | null> = {
   work: "off",
   off: "holiday_comp",
   holiday_comp: "personal",
   personal: "sick",
-  sick: "vacation",
-  vacation: null,
+  sick: null,
   // ของเก่าที่บันทึกไว้ก่อนแยกประเภท — แตะหนึ่งทีกลับเป็นทำงานปกติ แล้วค่อยเลือกใหม่
   leave: null,
 }
@@ -71,7 +65,6 @@ const CELL: Record<string, { label: string; cls: string }> = {
   holiday_comp: { label: "ชด", cls: "bg-sky-200 font-semibold text-sky-800" },
   personal: { label: "กิจ", cls: "bg-amber-300 font-semibold text-amber-900" },
   sick: { label: "ป่วย", cls: "bg-rose-200 font-semibold text-rose-800" },
-  vacation: { label: "พัก", cls: "bg-violet-200 font-semibold text-violet-800" },
 }
 
 export function ShiftGrid({
@@ -157,7 +150,7 @@ export function ShiftGrid({
                 const onProbation = Boolean(b.probation_until && today < b.probation_until)
                 return (
                   <span className="ml-1 block text-[10px] font-normal leading-tight">
-                    {/* ไม่มีวันเริ่มงาน = คิดสิทธิ์พักร้อนไม่ได้ ต้องบอกให้เห็น ไม่ใช่ขึ้น 0 เงียบ ๆ */}
+                    {/* ไม่มีวันเริ่มงาน = คิดวันพ้นทดลองงานไม่ได้ ต้องบอกให้เห็น ไม่ใช่ขึ้น 0 เงียบ ๆ */}
                     {!b.started_on && (
                       <span className="block text-red-600">⚠ ยังไม่ได้กรอกวันเริ่มงาน</span>
                     )}
@@ -169,12 +162,6 @@ export function ShiftGrid({
                     {(b.comp_entitled ?? 0) > 0 && (
                       <span className={(b.comp_remaining ?? 0) === 0 ? "text-slate-400" : "text-sky-700"}>
                         ชด {b.comp_used ?? 0}/{b.comp_entitled}
-                      </span>
-                    )}
-                    {(b.vac_entitled ?? 0) > 0 && (
-                      <span className={(b.vac_remaining ?? 0) === 0 ? "text-slate-400" : "text-violet-700"}>
-                        {" "}
-                        · พัก {b.vac_used ?? 0}/{b.vac_entitled}
                       </span>
                     )}
                     <span
@@ -297,7 +284,7 @@ export function ShiftGrid({
       </div>
       <p className="text-xs text-slate-400">
         ช่องว่าง = ทำงานปกติ · เทา &quot;หยุด&quot; = หยุดประจำสัปดาห์ · ฟ้า &quot;ชด&quot; = วันหยุดชดเชย ·
-        ส้ม &quot;กิจ&quot; = ลากิจ · ชมพู &quot;ป่วย&quot; = ลาป่วย · ม่วง &quot;พัก&quot; = ลาพักร้อน · กรอบม่วง = วันนี้
+        ส้ม &quot;กิจ&quot; = ลากิจ · ชมพู &quot;ป่วย&quot; = ลาป่วย · กรอบม่วง = วันนี้
         <br />
       </p>
     </div>

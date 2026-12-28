@@ -45,7 +45,7 @@ const STAFF = { staffId: "22222222-2222-2222-2222-222222222222" }
 const DAY = "2027-06-10"
 
 describe("สิทธิ์หยุดแล้วยังได้เงิน ลงให้หมอนวดไม่ได้", () => {
-  it.each<PlanKind>(["holiday_comp", "personal", "vacation"])(
+  it.each<PlanKind>(["holiday_comp", "personal"])(
     "หมอนวด + %s → ตีกลับ และไม่เขียนลงฐานข้อมูลเลย",
     async (plan) => {
       const r = await setShiftPlan(DAY, THERAPIST, plan)
@@ -79,7 +79,7 @@ describe("สิ่งที่หมอนวดยังลงได้ตา�
 })
 
 describe("พนักงานเงินเดือนยังใช้สิทธิ์ได้ครบ", () => {
-  it.each<PlanKind>(["off", "leave", "holiday_comp", "personal", "sick", "vacation"])(
+  it.each<PlanKind>(["off", "leave", "holiday_comp", "personal", "sick"])(
     "พนักงาน + %s → ผ่านชั้นแอป (ด่านสิทธิ์จริงอยู่ที่ทริกเกอร์)",
     async (plan) => {
       const r = await setShiftPlan(DAY, STAFF, plan)

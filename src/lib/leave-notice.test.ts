@@ -32,13 +32,14 @@ describe("shortNoticeWarning", () => {
     )
   })
 
-  it("ลากิจ 3 วัน พักร้อน 14 วัน ใช้เกณฑ์คนละตัว", () => {
+  it("ลากิจกับวันหยุดชดเชย ใช้เกณฑ์คนละตัว", () => {
     expect(shortNoticeWarning("personal", "2027-01-04", "2027-01-01")).toBeNull()
     expect(shortNoticeWarning("personal", "2027-01-03", "2027-01-01")).toContain("ลากิจปกติ 3 วัน")
-    expect(shortNoticeWarning("vacation", "2027-01-15", "2027-01-01")).toBeNull()
-    expect(shortNoticeWarning("vacation", "2027-01-10", "2027-01-01")).toContain(
-      "ลาพักร้อนปกติ 14 วัน"
-    )
+    expect(shortNoticeWarning("holiday_comp", "2027-01-09", "2027-01-01")).toBeNull()
+  })
+
+  it("ลาพักร้อนถูกตัดออกแล้ว ต้องไม่มีเกณฑ์เหลืออยู่ (สั่ง 28 ธ.ค. 69)", () => {
+    expect(shortNoticeWarning("vacation", "2027-01-02", "2027-01-01")).toBeNull()
   })
 
   it("ลงวันนี้เลยก็เตือน ไม่ใช่เงียบ", () => {

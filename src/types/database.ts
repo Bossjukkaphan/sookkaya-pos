@@ -137,6 +137,13 @@ export type Database = {
             foreignKeyName: "attendance_staff_id_fkey"
             columns: ["staff_id"]
             isOneToOne: false
+            referencedRelation: "v_leave_balance"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "attendance_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
             referencedRelation: "v_package_pool_share"
             referencedColumns: ["staff_id"]
           },
@@ -514,6 +521,34 @@ export type Database = {
         }
         Relationships: []
       }
+      leave_blackout_periods: {
+        Row: {
+          created_at: string
+          from_md: string
+          id: string
+          is_active: boolean
+          label: string
+          to_md: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          from_md: string
+          id?: string
+          is_active?: boolean
+          label: string
+          to_md: string
+        }
+        Update: {
+          created_at?: string
+          from_md?: string
+          id?: string
+          is_active?: boolean
+          label?: string
+          to_md?: string
+        }
+        Relationships: []
+      }
       line_accounts: {
         Row: {
           created_at: string
@@ -789,6 +824,13 @@ export type Database = {
             foreignKeyName: "member_topups_sold_by_staff_id_fkey"
             columns: ["sold_by_staff_id"]
             isOneToOne: false
+            referencedRelation: "v_leave_balance"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
+            columns: ["sold_by_staff_id"]
+            isOneToOne: false
             referencedRelation: "v_package_pool_share"
             referencedColumns: ["staff_id"]
           },
@@ -849,6 +891,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_leave_balance"
+            referencedColumns: ["staff_id"]
           },
           {
             foreignKeyName: "overtime_requests_staff_id_fkey"
@@ -1167,7 +1216,7 @@ export type Database = {
       pos_reconcile_reports: {
         Row: {
           created_at: string
-          issues: Json
+          issues: NonNullable<Json>
           report_date: string
           service_count: number | null
           status: string
@@ -1175,14 +1224,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
-          issues?: Json
+          issues?: NonNullable<Json>
           report_date: string
           service_count?: number | null
           status: string
         }
         Update: {
           created_at?: string
-          issues?: Json
+          issues?: NonNullable<Json>
           report_date?: string
           service_count?: number | null
           status?: string
@@ -1768,33 +1817,6 @@ export type Database = {
         }
         Relationships: []
       }
-      leave_blackout_periods: {
-        Row: {
-          id: string
-          label: string
-          from_md: string
-          to_md: string
-          is_active: boolean
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          label: string
-          from_md: string
-          to_md: string
-          is_active?: boolean
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          label?: string
-          from_md?: string
-          to_md?: string
-          is_active?: boolean
-          created_at?: string
-        }
-        Relationships: []
-      }
       shift_plans: {
         Row: {
           created_at: string
@@ -1834,6 +1856,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shift_plans_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_leave_balance"
+            referencedColumns: ["staff_id"]
           },
           {
             foreignKeyName: "shift_plans_staff_id_fkey"
@@ -1929,6 +1958,13 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_pay_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: true
+            referencedRelation: "v_leave_balance"
+            referencedColumns: ["staff_id"]
           },
           {
             foreignKeyName: "staff_pay_staff_id_fkey"
@@ -2172,16 +2208,12 @@ export type Database = {
           personal_paid_days: number | null
           personal_unpaid_days: number | null
           personal_used: number | null
-          role: string | null
           probation_until: string | null
+          role: string | null
           sick_paid_cap: number | null
           sick_used: number | null
           staff_id: string | null
           started_on: string | null
-          vac_entitled: number | null
-          vac_payout_baht: number | null
-          vac_remaining: number | null
-          vac_used: number | null
           year: number | null
         }
         ComputedFields: never
@@ -2246,6 +2278,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff_members"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overtime_requests_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "v_leave_balance"
+            referencedColumns: ["staff_id"]
           },
           {
             foreignKeyName: "overtime_requests_staff_id_fkey"
@@ -2366,6 +2405,13 @@ export type Database = {
             foreignKeyName: "member_topups_sold_by_staff_id_fkey"
             columns: ["sold_by_staff_id"]
             isOneToOne: false
+            referencedRelation: "v_leave_balance"
+            referencedColumns: ["staff_id"]
+          },
+          {
+            foreignKeyName: "member_topups_sold_by_staff_id_fkey"
+            columns: ["sold_by_staff_id"]
+            isOneToOne: false
             referencedRelation: "v_package_pool_share"
             referencedColumns: ["staff_id"]
           },
@@ -2461,9 +2507,9 @@ export type Database = {
           staff_id: string | null
           started_on: string | null
           therapist_days: number | null
-          unpaid_leave_days: number | null
           therapist_id: string | null
           total_income: number | null
+          unpaid_leave_days: number | null
           unpaid_leave_deduction: number | null
         }
         ComputedFields: never
@@ -2491,8 +2537,8 @@ export type Database = {
           staff_id: string | null
           started_on: string | null
           therapist_days: number | null
-          unpaid_leave_days: number | null
           therapist_id: string | null
+          unpaid_leave_days: number | null
         }
         ComputedFields: never
         Relationships: [
@@ -2628,7 +2674,9 @@ export type Database = {
           weekday: number
         }[]
       }
+      is_leave_blackout: { Args: { p_date: string }; Returns: boolean }
       layout_bootstrap: { Args: { p_today: string }; Returns: Json }
+      leave_blackout_label: { Args: { p_date: string }; Returns: string }
       member_money_rollup: {
         Args: { p_from: string; p_to: string }
         Returns: Json
@@ -2650,6 +2698,10 @@ export type Database = {
         Args: { p_default: number; p_key: string }
         Returns: number
       }
+      setting_text: {
+        Args: { p_default: string; p_key: string }
+        Returns: string
+      }
       staff_daily_rate: { Args: { p_base: number }; Returns: number }
       staff_holiday_comp_entitled: {
         Args: { p_started_on: string; p_year: number }
@@ -2664,26 +2716,28 @@ export type Database = {
           p_base: number
           p_month: string
           p_started_on: string
-          p_therapist_days: number; p_unpaid_leave_days: number }
-        Returns: number
-      }
-      staff_probation_unpaid_leave_days: {
-        Args: { p_month: string; p_staff_id: string }
+          p_therapist_days: number
+          p_unpaid_leave_days: number
+        }
         Returns: number
       }
       staff_net_salary: {
         Args: { p_base: number; p_therapist_days: number }
         Returns: number
       }
+      staff_probation_unpaid_leave_days: {
+        Args: { p_month: string; p_staff_id: string }
+        Returns: number
+      }
       staff_probation_until: {
         Args: { p_confirmed_on: string; p_started_on: string }
         Returns: string
       }
-      staff_vacation_entitled: {
-        Args: { p_started_on: string; p_year: number }
+      staff_salary_expected: { Args: { p_month: string }; Returns: number }
+      staff_same_role_away_count: {
+        Args: { p_date: string; p_exclude_plan_id: string; p_staff_id: string }
         Returns: number
       }
-      staff_salary_expected: { Args: { p_month: string }; Returns: number }
       trigger_cron_route: {
         Args: { url_secret_name: string }
         Returns: undefined
