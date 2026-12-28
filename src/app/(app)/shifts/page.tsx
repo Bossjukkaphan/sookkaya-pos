@@ -4,7 +4,6 @@ import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { getMyProfile } from "@/lib/auth"
 import { todayInShopTz } from "@/lib/datetime"
-import { formatBaht } from "@/lib/constants"
 import { ShiftGrid } from "./shift-grid"
 import { PagerLink } from "@/components/pager-link"
 
@@ -28,11 +27,6 @@ export default async function ShiftsPage({
 }) {
   const profile = await getMyProfile()
   if (!profile || !["admin", "manager"].includes(profile.role)) redirect("/")
-
-  // ยอดพักร้อนค้างเป็นบาท อนุมานเงินเดือนย้อนกลับได้ และบัญชีผู้จัดการใช้ร่วมกัน
-  // ทั้งร้าน เจ้าของร้านจึงสั่งให้ซ่อน (23 ธ.ค. 69) — ตรงกับที่ staff_pay
-  // ให้ admin เท่านั้นแก้ไขอยู่แล้ว
-  const isAdmin = profile.role === "admin"
 
   const params = await searchParams
   const today = todayInShopTz()
@@ -63,7 +57,7 @@ export default async function ShiftsPage({
     supabase
       .from("v_leave_balance")
       .select(
-        "staff_id, name, started_on, probation_until, comp_entitled, comp_used, comp_remaining, vac_entitled, vac_used, vac_remaining, personal_paid_days, personal_used, personal_unpaid_days, sick_used, comp_payout_baht, vac_payout_baht"
+        "staff_id, name, started_on, probation_until, comp_entitled, comp_used, comp_remaining, personal_paid_days, personal_used, personal_unpaid_days, sick_used"
       )
       .eq("year", y),
   ])
@@ -120,12 +114,8 @@ export default async function ShiftsPage({
               <tr className="text-xs text-slate-500">
                 <th className="py-1 text-left font-normal">พนักงาน</th>
                 <th className="py-1 text-right font-normal">ชดเชย</th>
-                <th className="py-1 text-right font-normal">พักร้อน</th>
                 <th className="py-1 text-right font-normal">ลากิจ</th>
                 <th className="py-1 text-right font-normal">ลาป่วย</th>
-                {isAdmin && (
-                  <th className="py-1 text-right font-normal">พักร้อนค้าง (จ่ายตอนออก)</th>
-                )}
               </tr>
             </thead>
             <tbody>
@@ -134,13 +124,6 @@ export default async function ShiftsPage({
                   <td className="py-1 whitespace-nowrap">{b.name}</td>
                   <td className="py-1 text-right">
                     {b.comp_used}/{b.comp_entitled}
-                  </td>
-                  <td className="py-1 text-right">
-                    {(b.vac_entitled ?? 0) > 0
-                      ? `${b.vac_used}/${b.vac_entitled}`
-                      : b.started_on
-                        ? "ยังไม่ครบ 1 ปี"
-                        : "⚠ ไม่มีวันเริ่มงาน"}
                   </td>
                   <td
                     className={`py-1 text-right ${
@@ -151,29 +134,14 @@ export default async function ShiftsPage({
                     {(b.personal_unpaid_days ?? 0) > 0 && ` +${b.personal_unpaid_days}`}
                   </td>
                   <td className="py-1 text-right text-slate-600">{b.sick_used}</td>
-                  {isAdmin && (
-                    <td className="py-1 text-right text-slate-600">
-                      {formatBaht(Number(b.vac_payout_baht ?? 0))} ฿
-                    </td>
-                  )}
                 </tr>
               ))}
-              {isAdmin && (
-                <tr className="border-t-2 font-semibold">
-                  <td className="py-1" colSpan={5}>
-                    รวมที่ต้องกันไว้
-                  </td>
-                  <td className="py-1 text-right">
-                    {formatBaht(balances!.reduce((n, b) => n + Number(b.vac_payout_baht ?? 0), 0))} ฿
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
           <p className="mt-2 text-xs text-slate-400">
             {balances!.some((b) => !b.started_on) && (
               <span className="block text-red-600">
-                ⚠ มีพนักงานที่ยังไม่ได้กรอกวันเริ่มงาน — สิทธิ์พักร้อนจะยังไม่ขึ้นจนกว่าจะกรอก
+                ⚠ มีพนักงานที่ยังไม่ได้กรอกวันเริ่มงาน — ระบบคิดวันพ้นทดลองงานให้ไม่ได้จนกว่าจะกรอก
               </span>
             )}
           </p>

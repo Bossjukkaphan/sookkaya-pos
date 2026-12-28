@@ -29,8 +29,6 @@ export type CellStatus =
   | "personal"
   /** ลาป่วย — ไม่มีเพดานวันลา ได้ค่าจ้างไม่เกิน 30 วันทำงาน/ปี */
   | "sick"
-  /** ลาพักร้อน — 6 วัน/ปี เมื่อทำงานครบ 1 ปี */
-  | "vacation"
   /** ร้านเปิด อยู่ในช่วงที่ยังทำงานอยู่ แต่ไม่มาและไม่ได้วางแผนหยุด */
   | "absent"
   /** ร้านไม่เปิดวันนั้น (ไม่มีบิลเลย) */
@@ -47,7 +45,6 @@ const PLANNED_OFF = new Set<CellStatus>([
   "holiday_comp",
   "personal",
   "sick",
-  "vacation",
 ])
 
 export type OtMark = "none" | "pending" | "approved"
@@ -165,7 +162,6 @@ export function buildAttendanceGrid({
         else if (plan === "holiday_comp") status = "holiday_comp"
         else if (plan === "personal") status = "personal"
         else if (plan === "sick") status = "sick"
-        else if (plan === "vacation") status = "vacation"
         else if (plan === "off") status = "off"
         else if (!open.has(d.date)) status = "closed"
         else if (absent.has(d.date)) status = "absent"

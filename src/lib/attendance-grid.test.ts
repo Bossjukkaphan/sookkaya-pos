@@ -109,7 +109,7 @@ describe("buildAttendanceGrid", () => {
     expect(rows[0].daysAbsent).toBe(0)
   })
 
-  it("ลากิจ ลาป่วย พักร้อน แยกช่องกันคนละสถานะ และนับรวมเป็นวันหยุดทั้งหมด", () => {
+  it("ลากิจ ลาป่วย วันหยุดชดเชย แยกช่องกันคนละสถานะ และนับรวมเป็นวันหยุดทั้งหมด", () => {
     const rows = buildAttendanceGrid({
       ...base,
       people: [LAMDUAN],
@@ -118,12 +118,12 @@ describe("buildAttendanceGrid", () => {
       plans: [
         { workDate: "2026-12-02", staffId: "s-lam", therapistId: null, plan: "personal" },
         { workDate: "2026-12-03", staffId: "s-lam", therapistId: null, plan: "sick" },
-        { workDate: "2026-12-04", staffId: "s-lam", therapistId: null, plan: "vacation" },
+        { workDate: "2026-12-04", staffId: "s-lam", therapistId: null, plan: "holiday_comp" },
       ],
     })
     expect(cell(rows, "s-lam", "2026-12-02").status).toBe("personal")
     expect(cell(rows, "s-lam", "2026-12-03").status).toBe("sick")
-    expect(cell(rows, "s-lam", "2026-12-04").status).toBe("vacation")
+    expect(cell(rows, "s-lam", "2026-12-04").status).toBe("holiday_comp")
     expect(rows[0].daysOff).toBe(3)
     expect(rows[0].daysAbsent).toBe(0)
   })

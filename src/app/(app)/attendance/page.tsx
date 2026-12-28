@@ -36,7 +36,6 @@ const CELL: Record<CellStatus, { label: string; cls: string }> = {
   holiday_comp: { label: "ชด", cls: "bg-sky-200 text-sky-800" },
   personal: { label: "กิจ", cls: "bg-amber-300 text-amber-900" },
   sick: { label: "ป่วย", cls: "bg-rose-200 text-rose-800" },
-  vacation: { label: "พัก", cls: "bg-violet-200 text-violet-800" },
   absent: { label: "ขาด", cls: "bg-red-100 font-semibold text-red-700" },
   closed: { label: "", cls: "bg-slate-50 text-slate-300" },
   none: { label: "", cls: "bg-white text-slate-300" },

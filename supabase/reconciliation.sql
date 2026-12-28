@@ -28,6 +28,7 @@ with expected(check_name, expected_value) as (values
   -- ประกาศกติกาการลาสัญญาว่าช่วงปีใหม่กับสงกรานต์ลงวันหยุดชดเชยไม่ได้
   -- ถ้าแถวช่วงห้ามหายไป ระบบจะกลับไปรับบันทึกเงียบ ๆ โดยไม่มีใครรู้
   ('leave_blackout_rules_missing', 0),
+  ('vacation_rows_left', 0),
   ('blackout_table_readable_by_anon', 0),
   ('member_credit_used',  209410),
   -- ยอดตัดเครดิตที่ไม่มีก้อนเติมเงินรองรับ = คีย์ผิดใบลูกค้า (เคยเจอ 1,300 บาทของ "เดียร์"
@@ -638,7 +639,7 @@ actual(check_name, actual_value) as (
     select count(*)::int as d
     from public.shift_plans p
     where p.staff_id = vm.staff_id
-      and p.plan in ('leave', 'personal', 'sick', 'vacation', 'holiday_comp')
+      and p.plan in ('leave', 'personal', 'sick', 'holiday_comp')
       and date_trunc('month', p.work_date)::date = vm.month
       and p.work_date >= date '2027-01-01'
       and p.work_date < coalesce(sm.confirmed_on, sm.started_on + 119)
@@ -954,6 +955,11 @@ actual(check_name, actual_value) as (
   -- ช่วงห้ามลงวันหยุดชดเชย ต้องมีอย่างน้อย 2 ช่วง (ปีใหม่ + สงกรานต์) ตามประกาศ
   select 'leave_blackout_rules_missing',
          greatest(0, 2 - (select count(*) from public.leave_blackout_periods where is_active))
+
+  union all
+  -- ลาพักร้อนถูกตัดออกทั้งระบบ 28 ธ.ค. 69 — ถ้าค่านี้โผล่กลับมาแปลว่ามีใครเติมกลับ
+  select 'vacation_rows_left', count(*)
+  from public.shift_plans where plan = 'vacation'
   union all
   select 'blackout_table_readable_by_anon',
          case when has_table_privilege('anon', 'public.leave_blackout_periods', 'SELECT')

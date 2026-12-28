@@ -64,13 +64,12 @@ const DATA: Record<string, unknown[]> = {
     { work_date: "2027-01-20", staff_id: KEE, therapist_id: null, plan: "holiday_comp" },
     { work_date: "2027-01-06", staff_id: BOOM_S, therapist_id: null, plan: "personal" },
     { work_date: "2027-01-07", staff_id: BOOM_S, therapist_id: null, plan: "sick" },
-    { work_date: "2027-01-08", staff_id: LAM, therapist_id: null, plan: "vacation" },
   ],
   v_leave_balance: [
-    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 2, comp_remaining: 11, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 4, personal_unpaid_days: 1, sick_used: 2, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5863, vac_payout_baht: 1066 },
-    { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 6500, vac_payout_baht: 0 },
-    // ป้าลำดวนเริ่ม 12 พ.ย. 69 — ปี 2570 ยังทำงานไม่ครบ 1 ปีตอนต้นปี สิทธิ์พักร้อนจึงเป็น 0
-    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, started_on: "2026-11-12", probation_until: "2027-03-11", comp_entitled: 13, comp_used: 0, comp_remaining: 13, vac_entitled: 0, vac_used: 0, vac_remaining: 0, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0, comp_payout_baht: 5200, vac_payout_baht: 400 },
+    { staff_id: KEE, name: "กี้ รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 2, comp_remaining: 11, personal_paid_days: 3, personal_used: 4, personal_unpaid_days: 1, sick_used: 2, sick_paid_cap: 30, legacy_leave_used: 0 },
+    { staff_id: BOOM_S, name: "บูม รีเซฟชั่น", role: "พนักงานต้อนรับ", year: 2027, started_on: null, probation_until: null, comp_entitled: 13, comp_used: 0, comp_remaining: 13, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0 },
+    // ป้าลำดวนเริ่ม 12 พ.ย. 69 — ยังทดลองงานถึง 11 มี.ค. 70
+    { staff_id: LAM, name: "ป้าลำดวน", role: "แม่บ้าน", year: 2027, started_on: "2026-11-12", probation_until: "2027-03-11", comp_entitled: 13, comp_used: 0, comp_remaining: 13, personal_paid_days: 3, personal_used: 0, personal_unpaid_days: 0, sick_used: 0, sick_paid_cap: 30, legacy_leave_used: 0 },
   ],
   v_overtime: [
     { id: "ot-1", work_date: "2026-12-01", staff_id: KEE, staff_name: "กี้ รีเซฟชั่น", status: "approved", amount: 100, requested_by: null, note: null, decided_by: null },
@@ -300,14 +299,11 @@ describe("หน้าจัดวันหยุด /shifts", () => {
     expect(html).not.toContain("สิทธิ์การลา ปี")
   })
 
-  it("ปี 2570 โชว์ยอดคงเหลือทุกสิทธิ์ และยอดพักร้อนค้างที่ต้องจ่ายตอนลาออก", async () => {
+  it("ปี 2570 โชว์ยอดคงเหลือทุกสิทธิ์ที่ยังมีอยู่", async () => {
     const html = await shiftsPage("2027-01")
     expect(html).toContain("สิทธิ์การลา ปี 2570")
     // ชดเชยรายคนข้างชื่อ: ใช้ไป 2 จาก 13
     expect(html).toContain("ชด 2/13")
-    // พักร้อนค้างรายคน และยอดรวม 1,066 + 0 + 400 (ม.67 ต้องจ่ายตอนเลิกจ้าง)
-    expect(html).toContain("1,066")
-    expect(html).toContain("1,466")
   })
 
   it("ห้ามสัญญาจ่ายคืนวันหยุดชดเชยสิ้นปี เจ้าของร้านตัดข้อนี้ออกแล้ว 22 ธ.ค. 69", async () => {
@@ -338,14 +334,8 @@ describe("หน้าจัดวันหยุด /shifts", () => {
     expect(html).toContain("= วันหยุดชดเชย")
   })
 
-  it("คนที่ยังทำงานไม่ครบ 1 ปี ต้องขึ้นว่ายังไม่มีสิทธิ์พักร้อน ไม่ใช่เลข 0", async () => {
-    const html = await shiftsPage("2027-01")
-    expect(html).toContain("ยังไม่ครบ 1 ปี")
-  })
-
   it("คนที่ยังไม่ได้กรอกวันเริ่มงาน ต้องเตือนให้เห็น ไม่ใช่เงียบแล้วให้สิทธิ์ 0", async () => {
     const html = await shiftsPage("2027-01")
-    expect(html).toContain("ไม่มีวันเริ่มงาน")
     expect(html).toContain("ยังไม่ได้กรอกวันเริ่มงาน")
   })
 
@@ -354,28 +344,24 @@ describe("หน้าจัดวันหยุด /shifts", () => {
     expect(html).toContain("ทดลองงานถึง 11/03")
   })
 
-  it("ผู้จัดการต้องไม่เห็นยอดพักร้อนค้างเป็นบาท (บัญชีใช้ร่วมกันทั้งร้าน)", async () => {
-    role = "manager"
-    try {
-      const html = await shiftsPage("2027-01")
-      // ตัวเลขสิทธิ์ยังต้องเห็น ไม่งั้นจัดวันหยุดไม่ได้
-      expect(html).toContain("ชด 2/13")
-      expect(html).toContain("สิทธิ์การลา ปี 2570")
-      // แต่ยอดเงินต้องหายทั้งหัวตาราง ช่อง และแถวรวม
-      expect(html).not.toContain("พักร้อนค้าง")
-      expect(html).not.toContain("1,066")
-      expect(html).not.toContain("1,466")
-      expect(html).not.toContain("รวมที่ต้องกันไว้")
-    } finally {
-      role = "admin"
+  it("ลาพักร้อนถูกตัดออกแล้ว ต้องไม่โผล่บนจอของใครทั้งนั้น (สั่ง 28 ธ.ค. 69)", async () => {
+    for (const ใคร of ["admin", "manager"] as const) {
+      role = ใคร
+      try {
+        const html = await shiftsPage("2027-01")
+        // ตัวเลขสิทธิ์ที่ยังมีอยู่ต้องเห็น ไม่งั้นจัดวันหยุดไม่ได้
+        expect(html).toContain("ชด 2/13")
+        expect(html).toContain("สิทธิ์การลา ปี 2570")
+        // แต่ของพักร้อนต้องหายหมด ทั้งหัวตาราง ช่อง ยอดเงิน และแถวรวม
+        expect(html).not.toContain("พักร้อน")
+        expect(html).not.toContain("ยังไม่ครบ 1 ปี")
+        expect(html).not.toContain("1,066")
+        expect(html).not.toContain("1,466")
+        expect(html).not.toContain("รวมที่ต้องกันไว้")
+      } finally {
+        role = "admin"
+      }
     }
-  })
-
-  it("เจ้าของร้านยังเห็นยอดพักร้อนค้างตามเดิม", async () => {
-    const html = await shiftsPage("2027-01")
-    expect(html).toContain("พักร้อนค้าง")
-    expect(html).toContain("1,066")
-    expect(html).toContain("1,466")
   })
 
   it("ลากิจที่เกินโควตาต้องเห็นว่าเกิน แต่ไม่ต้องอธิบายเรื่องค่าจ้างบนจอ", async () => {
@@ -392,7 +378,8 @@ describe("หน้าจัดวันหยุด /shifts", () => {
     expect(html).toContain(">ชด<")
     expect(html).toContain(">กิจ<")
     expect(html).toContain(">ป่วย<")
-    expect(html).toContain(">พัก<")
+    // ลาพักร้อนถูกตัดออกแล้ว ช่องสีม่วงต้องไม่มีให้แตะอีก
+    expect(html).not.toContain(">พัก<")
   })
 
   it("บัญชีพนักงานทั่วไปเข้าไม่ได้", async () => {

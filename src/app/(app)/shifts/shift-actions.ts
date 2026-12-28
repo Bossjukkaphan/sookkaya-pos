@@ -10,7 +10,7 @@ import { shortNoticeWarning } from "@/lib/leave-notice"
 type Result = { ok: true; notice?: string } | { ok: false; error: string }
 
 /** ประเภทแผนที่หน้าจอตั้งได้ — ด่านจริงอยู่ที่ทริกเกอร์ในฐานข้อมูล */
-export type PlanKind = "off" | "leave" | "holiday_comp" | "personal" | "sick" | "vacation"
+export type PlanKind = "off" | "leave" | "holiday_comp" | "personal" | "sick"
 
 /**
  * สิทธิ์ "หยุดแล้วยังได้เงิน" ซึ่งมีเฉพาะคนที่รับเป็นเงินเดือน
@@ -19,7 +19,7 @@ export type PlanKind = "off" | "leave" | "holiday_comp" | "personal" | "sick" | 
  * ลาป่วยไม่อยู่ในนี้ตั้งใจ — หมอลาป่วยบันทึกได้ และควรบันทึก เพราะมีผลกับการจัดกำลัง
  * ด่านจริงอีกชั้นอยู่ที่ทริกเกอร์ shift_plans_leave_guard() ในฐานข้อมูล
  */
-const STAFF_ONLY: PlanKind[] = ["holiday_comp", "personal", "vacation"]
+const STAFF_ONLY: PlanKind[] = ["holiday_comp", "personal"]
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -50,7 +50,7 @@ export async function setShiftPlan(
     return {
       ok: false,
       error:
-        "วันหยุดชดเชย ลากิจ และลาพักร้อน มีเฉพาะพนักงานที่รับเป็นเงินเดือน — พี่หมอนวดคิดค่ามือตามคิวที่ทำจริง ถ้าหยุดให้ลง \"หยุด\" หรือ \"ลา\" แทน",
+        "วันหยุดชดเชยกับลากิจ มีเฉพาะพนักงานที่รับเป็นเงินเดือน — พี่หมอนวดคิดค่ามือตามคิวที่ทำจริง ถ้าหยุดให้ลง \"หยุด\" หรือ \"ลา\" แทน",
     }
   }
   const me = await requireManager()
@@ -111,9 +111,9 @@ export async function copyPreviousWeek(weekStart: string): Promise<Result> {
 
   // unique index กันซ้ำต่อคนต่อวันอยู่แล้ว — แถวที่ชน (ช่องที่จัดไว้แล้ว) ข้ามไปเงียบๆ
   for (const p of prevPlans) {
-    // วันหยุดชดเชยกับพักร้อนเป็นสิทธิ์รายปีที่พนักงานเลือกเอง ไม่ใช่แพตเทิร์นรายสัปดาห์
+    // วันหยุดชดเชยเป็นสิทธิ์รายปีที่พนักงานเลือกเอง ไม่ใช่แพตเทิร์นรายสัปดาห์
     // ลอกต่อไปเรื่อย ๆ จะกินสิทธิ์เขาหมดโดยไม่มีใครตั้งใจ
-    if (p.plan === "holiday_comp" || p.plan === "vacation") continue
+    if (p.plan === "holiday_comp") continue
     await supabase.from("shift_plans").insert({
       work_date: shift(p.work_date, 7),
       therapist_id: p.therapist_id,
