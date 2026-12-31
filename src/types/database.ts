@@ -1215,6 +1215,7 @@ export type Database = {
       }
       pos_reconcile_reports: {
         Row: {
+          checked: NonNullable<Json>
           created_at: string
           issues: NonNullable<Json>
           report_date: string
@@ -1223,6 +1224,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          checked?: NonNullable<Json>
           created_at?: string
           issues?: NonNullable<Json>
           report_date: string
@@ -1230,6 +1232,7 @@ export type Database = {
           status: string
         }
         Update: {
+          checked?: NonNullable<Json>
           created_at?: string
           issues?: NonNullable<Json>
           report_date?: string
@@ -2485,6 +2488,50 @@ export type Database = {
         }
         ComputedFields: never
         Relationships: []
+      }
+      v_reconcile_credit_balance: {
+        Row: {
+          customer_name: string | null
+          customer_phone: string | null
+          expiry_date: string | null
+          expiry_days: number | null
+          is_active: boolean | null
+          remaining: number | null
+          tier: string | null
+          topup_date: string | null
+          usable_today: boolean | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      v_reconcile_day: {
+        Row: {
+          bill_key: string | null
+          booking_channel: string | null
+          credit_used: number | null
+          customer_name: string | null
+          customer_phone: string | null
+          is_request: boolean | null
+          net_amount: number | null
+          payment_method: string | null
+          payments_tracked: boolean | null
+          receipt_no: string | null
+          room_fee: number | null
+          sale_date: string | null
+          sale_time: string | null
+          service_name: string | null
+          therapist_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "sales_therapist_id_fkey"
+            columns: ["therapist_id"]
+            isOneToOne: false
+            referencedRelation: "therapists"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       v_staff_month: {
         Row: {
