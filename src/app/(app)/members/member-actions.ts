@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 
 import { createClient } from "@/lib/supabase/server"
-import { addMonths, todayInShopTz } from "@/lib/datetime"
+import { addDays, todayInShopTz } from "@/lib/datetime"
 import { MEMBER_TIERS, REAL_MONEY_METHODS } from "@/lib/constants"
 import { pointExpiryDate, pointsForBaht } from "@/lib/points"
 import { parseSellerValue, therapistCommissionAllowed } from "@/lib/package-commission"
@@ -49,7 +49,7 @@ export async function createTopup(formData: FormData): Promise<TopupResult> {
       cash_received: tier.cash,
       credit_added: tier.credit,
       bonus_added: tier.bonus,
-      expiry_date: addMonths(topupDate, tier.months),
+      expiry_date: addDays(topupDate, tier.days),
       notes: String(formData.get("notes") ?? "").trim() || null,
       sold_by_staff_id: seller?.kind === "reception" ? seller.id : null,
       sold_by_therapist_id: seller?.kind === "therapist" ? seller.id : null,
