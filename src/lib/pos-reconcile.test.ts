@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { msgPosReconcile, parseReconcileReport } from "./pos-reconcile"
+import { RECONCILE_ASPECTS, msgPosReconcile, parseReconcileReport } from "./pos-reconcile"
 
 const issue = {
   date: "2026-12-07",
@@ -11,11 +11,13 @@ const issue = {
   sookkaya: "QR Code",
   thaihand: "บัตรเครดิต",
 }
-const row = (status: string, issues: unknown, service_count: number | null = 23) => ({
-  status,
-  service_count,
-  issues,
-})
+const ALL = RECONCILE_ASPECTS.map((a) => a.key)
+const row = (
+  status: string,
+  issues: unknown,
+  service_count: number | null = 23,
+  checked: unknown = ALL
+) => ({ status, service_count, issues, checked })
 
 describe("parseReconcileReport", () => {
   it("รับผลตรงกันและไม่ตรงกัน", () => {
@@ -70,5 +72,48 @@ describe("msgPosReconcile", () => {
     const m = msgPosReconcile("2026-12-07", parseReconcileReport(row("mismatch", Array(40).fill(long))))
     expect(m).toContain("และอีก 30 จุด")
     expect(m.length).toBeLessThan(5000)
+  })
+})
+
+describe("ด้านที่ตรวจ — ห้ามให้ 'ไม่ได้ตรวจ' อ่านเป็น 'ตรงกัน'", () => {
+  // 24 คืนแรกของระบบ (8-31 ธ.ค. 69) ไม่มีช่องบอกว่าคืนนั้นตรวจด้านไหน
+  // พนักงานจึงได้ "✅ สองระบบตรงกัน" ทุกคืนที่ไม่เจอจุดต่าง ทั้งที่ช่องทางชำระเงิน
+  // ถูกตรวจจริงแค่ 2 คืน และยอดเครดิตคงเหลือรายคนไม่เคยถูกตรวจเลย
+  it("ตรวจครบทุกด้าน = บอกว่าตรงกันได้", () => {
+    const m = msgPosReconcile("2026-12-07", parseReconcileReport(row("match", [])))
+    expect(m).toContain("ตรงกันทั้ง 23 รายการ")
+    expect(m).not.toContain("ยังไม่ได้ตรวจ")
+  })
+
+  it("ตรวจแค่บางด้าน = ต้องบอกชื่อด้านที่ยังไม่ได้ตรวจ", () => {
+    const m = msgPosReconcile("2026-12-07", parseReconcileReport(row("match", [], 23, ["bills"])))
+    expect(m).toContain("ยังไม่ได้ตรวจ")
+    for (const a of RECONCILE_ASPECTS.filter((x) => x.key !== "bills"))
+      expect(m).toContain(a.label)
+  })
+
+  it("แถวเก่าที่ไม่มีช่องนี้ = ถือว่ายังไม่ได้ตรวจ ไม่ใช่ตรวจครบ", () => {
+    const old = parseReconcileReport({ status: "match", service_count: 23, issues: [] })
+    expect(old?.checked).toEqual([])
+    expect(msgPosReconcile("2026-12-07", old)).toContain("ยังไม่ได้ตรวจ")
+  })
+
+  it("ชื่อด้านที่ไม่รู้จักหรือรูปแบบผิด = ทั้งแถวใช้ไม่ได้ ห้ามเดา", () => {
+    expect(parseReconcileReport(row("match", [], 23, ["bills", "ด้านที่ไม่มีจริง"]))).toBeNull()
+    expect(parseReconcileReport(row("match", [], 23, "bills"))).toBeNull()
+    expect(parseReconcileReport(row("match", [], 23, [1]))).toBeNull()
+  })
+
+  it("สองด้านที่เจ้าของร้านสั่งเพิ่ม 31 ธ.ค. 69 ต้องอยู่ในรายการบังคับตรวจ", () => {
+    const keys = RECONCILE_ASPECTS.map((a) => a.key)
+    expect(keys).toContain("payment")
+    expect(keys).toContain("credit")
+    expect(keys).toContain("balance")
+  })
+
+  it("ไม่ตรงกันก็ยังต้องบอกด้านที่ยังไม่ได้ตรวจ", () => {
+    const m = msgPosReconcile("2026-12-07", parseReconcileReport(row("mismatch", [issue], 23, ["bills"])))
+    expect(m).toContain("รบกวนแก้ 1 จุด")
+    expect(m).toContain("ยังไม่ได้ตรวจ")
   })
 })

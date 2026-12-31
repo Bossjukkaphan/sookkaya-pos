@@ -28,7 +28,7 @@ export async function GET(request: NextRequest) {
   const [reportRes, recipientsRes] = await Promise.all([
     supabase
       .from("pos_reconcile_reports")
-      .select("status, service_count, issues")
+      .select("status, service_count, issues, checked")
       .eq("report_date", today)
       .maybeSingle(),
     supabase.from("pos_reconcile_recipients").select("line_user_id").eq("is_active", true),
