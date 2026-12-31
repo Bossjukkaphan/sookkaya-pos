@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }))
 // ไปให้ถึงด่านที่กำลังทดสอบจริง (เตือนก่อนวันหมดอายุถอยหลัง)
 vi.mock("@/lib/datetime", () => ({
   todayInShopTz: vi.fn(() => "2026-08-11"),
-  addMonths: vi.fn((d: string) => d),
+  addDays: vi.fn((d: string) => d),
 }))
 vi.mock("@/lib/auth", () => ({
   getMyProfile: vi.fn(async () => ({ full_name: "ผู้จัดการ" })),

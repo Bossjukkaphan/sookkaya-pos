@@ -50,6 +50,16 @@ export function thaiMonthAbbr(isoDate: string): string {
 }
 
 /** บวกเดือนแบบไม่ให้วันที่ล้นเดือน (31 ม.ค. + 1 เดือน = 28/29 ก.พ.) */
+/**
+ * บวกจำนวนวันตรง ๆ — ใช้กับอายุเครดิตสมาชิก (ดู MEMBER_TIERS.days)
+ * ต่างจาก addMonths ตรงที่ได้จำนวนวันเท่ากันเสมอ ไม่ขึ้นกับว่าเดือนนั้นมี 28 หรือ 31 วัน
+ * ซึ่งเป็นวิธีเดียวที่ทำให้วันหมดอายุตรงกับไทยแฮนด์ทุกใบ
+ */
+export function addDays(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number)
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
 export function addMonths(isoDate: string, months: number): string {
   const [y, m, d] = isoDate.split("-").map(Number)
   const target = new Date(Date.UTC(y, m - 1 + months, 1))

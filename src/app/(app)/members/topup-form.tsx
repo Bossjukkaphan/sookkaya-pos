@@ -8,7 +8,7 @@ import { createTopup } from "./member-actions"
 import { createClient } from "@/lib/supabase/client"
 import { MEMBER_TIERS, REAL_MONEY_METHODS, formatBaht } from "@/lib/constants"
 import { ilikeOr } from "@/lib/search"
-import { addMonths, formatThaiDate, todayInShopTz } from "@/lib/datetime"
+import { addDays, formatThaiDate, todayInShopTz } from "@/lib/datetime"
 import { sellerLabel, type SellerOption } from "@/lib/package-commission"
 import { SimilarPhoneHint } from "@/components/similar-phone-hint"
 import { Button } from "@/components/ui/button"
@@ -189,7 +189,7 @@ export function TopupForm({ sellers = [] }: { sellers?: SellerOption[] }) {
                 <span className="font-medium text-emerald-800">
                   {formatBaht(t.credit)} บาท
                 </span>{" "}
-                (แถม {formatBaht(t.bonus)}) · อายุ {t.months} เดือน
+                (แถม {formatBaht(t.bonus)}) · อายุ {t.days} วัน
               </p>
             </button>
           ))}
@@ -280,7 +280,7 @@ export function TopupForm({ sellers = [] }: { sellers?: SellerOption[] }) {
             <div className="flex justify-between">
               <span>หมดอายุ</span>
               <span className="font-semibold">
-                {formatThaiDate(addMonths(today, tier.months))}
+                {formatThaiDate(addDays(today, tier.days))}
               </span>
             </div>
           </CardContent>
