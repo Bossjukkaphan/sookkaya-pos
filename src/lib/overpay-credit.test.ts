@@ -63,7 +63,13 @@ describe("planPaymentReduction — ไล่ลดบรรทัดชำระ
 })
 
 describe("MIN_OVERPAY_CREDIT", () => {
-  it("ขั้นต่ำ 100 บาท — เศษต่ำกว่านี้ไม่ออกใบเครดิต", () => {
-    expect(MIN_OVERPAY_CREDIT).toBe(100)
+  it("ขั้นต่ำ 20 บาท — เศษต่ำกว่านี้ไม่ออกใบเครดิต", () => {
+    expect(MIN_OVERPAY_CREDIT).toBe(20)
+  })
+
+  // เคสคุณกี้ 2 ม.ค. 2570 (บิล 650 รับ QR 690) — เดิมขั้นต่ำ 100 ทำให้ปุ่มไม่โผล่
+  // ทั้งที่ลูกค้าอยากเก็บไว้ใช้ครั้งหน้าจริง เจ้าของร้านสั่งลดเกณฑ์ 2 ม.ค. 2570
+  it("เกินรับ 40 บาทต้องผ่านเกณฑ์", () => {
+    expect(40).toBeGreaterThanOrEqual(MIN_OVERPAY_CREDIT)
   })
 })
