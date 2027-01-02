@@ -106,12 +106,33 @@ describe("keepOverpayAsCredit", () => {
     expect(calls.topup).toBeNull()
   })
 
-  it("เกินรับต่ำกว่าขั้นต่ำ 100 → ปฏิเสธ", async () => {
-    const { client, calls } = fakeSupabase({ due: -60 })
+  it("เกินรับต่ำกว่าขั้นต่ำ 20 → ปฏิเสธ", async () => {
+    const { client, calls } = fakeSupabase({ due: -10 })
     vi.mocked(createClient).mockResolvedValue(client as never)
     const r = await keepOverpayAsCredit(BILL)
     expect(r.ok).toBe(false)
     expect(calls.topup).toBeNull()
+  })
+
+  // เคสคุณกี้ 2 ม.ค. 2570: บิล 650 รับ QR 690 → เกิน 40 · เดิมขั้นต่ำ 100 จึงตกเกณฑ์
+  it("เกินรับ 40 → ออกใบเครดิต 40 และลดบรรทัดชำระลง 40", async () => {
+    const { client, calls } = fakeSupabase({
+      due: -40,
+      lines: [{ id: "p1", amount: 690, method: "QR Code", received_date: "2027-01-02" }],
+    })
+    vi.mocked(createClient).mockResolvedValue(client as never)
+    const r = await keepOverpayAsCredit(BILL)
+    expect(r).toEqual({ ok: true, amount: 40 })
+    expect(calls.updates).toEqual([{ id: "p1", amount: 650 }])
+    expect(calls.deletes).toEqual([])
+    expect(calls.topup).toMatchObject({
+      customer_id: CUST,
+      cash_received: 40,
+      credit_added: 40,
+      bonus_added: 0,
+      topup_date: "2027-01-02",
+      payment_method: "QR Code",
+    })
   })
 
   it("บิลจ่ายด้วยเครดิตอยู่แล้ว → ปฏิเสธ (กันนับเงินซ้ำ)", async () => {
